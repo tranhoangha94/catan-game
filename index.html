@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hextide — Quần Đảo Thương Hội</title>
+<style>
+:root{--bg:#0e1f2e;--panel:#152c42;--panel2:#1b3753;--ink:#eef3f7;--mute:#9fb3c6;--gold:#f2c45a;--line:#2a4a68}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+#app{position:fixed;inset:0;overflow:hidden}
+header{position:absolute;top:0;left:0;right:394px;z-index:6;display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(180deg,rgba(20,12,4,.55),rgba(20,12,4,0));pointer-events:none}
+header>*{pointer-events:auto}
+header h1{text-shadow:0 2px 8px rgba(0,0,0,.6);font-family:"Palatino Linotype","Book Antiqua",Palatino,serif}
+header button{background:rgba(20,30,45,.7);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.15)}
+header h1{margin:0;font-size:20px;letter-spacing:.5px}
+header h1 span{color:var(--gold)}
+header .sp{flex:1}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:#2a5579;color:var(--ink);transition:.15s}
+button:hover:not(:disabled){background:#356a95}
+button:disabled{opacity:.38;cursor:not-allowed}
+button.pri{background:#d99a2b;color:#1c1405;font-weight:700}
+button.pri:hover:not(:disabled){background:#f0b445}
+button.ghost{background:transparent;border:1px solid var(--line)}
+main{position:absolute;inset:0}
+#boardWrap{position:absolute;inset:0}
+#scene{position:absolute;inset:0}
+#scene canvas{display:block;width:100%;height:100%;touch-action:none}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 40% 50%,transparent 55%,rgba(30,10,0,.35) 100%)}
+#banner{position:absolute;z-index:6;top:70px;left:calc(50% - 197px);transform:translateX(-50%);background:rgba(8,24,38,.85);border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:14px;display:flex;gap:10px;align-items:center;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#banner:empty{display:none}
+#banner button{padding:4px 10px;font-size:13px}
+#toast{position:absolute;z-index:6;bottom:20px;left:calc(50% - 197px);transform:translateX(-50%);background:#a63a2c;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+#toast.show{opacity:1}
+aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;background:rgba(13,26,40,.80);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.card{background:rgba(255,255,255,.045)!important;border-color:rgba(255,255,255,.08)!important}
+.card{background:var(--panel2);border-radius:12px;padding:10px;border:1px solid var(--line)}
+.card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mute)}
+.pl{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:7px 8px;border-radius:9px;margin-bottom:4px;border:1px solid transparent}
+.pl.cur{border-color:var(--gold);background:rgba(242,196,90,.08)}
+.pl .sw{width:10px;height:34px;border-radius:4px}
+.pl .pn{font-weight:600;font-size:14px}
+.pl .ps{font-weight:400;font-size:12px;color:var(--mute);margin-top:2px}
+.pl .vp{font-size:22px;font-weight:800;text-align:center;line-height:1}
+.pl .vp small{display:block;font-size:10px;font-weight:400;color:var(--mute)}
+.badge{display:inline-block;font-size:11px;background:#3b2c0a;color:var(--gold);border-radius:6px;padding:1px 5px;margin-left:4px}
+.dice{display:flex;gap:10px;align-items:center}
+.die{width:44px;height:44px;background:#fbf6ea;border-radius:9px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;box-shadow:inset 0 -3px 0 #d8ccb0}
+.die i{display:block;margin:auto;width:7px;height:7px;border-radius:50%}
+.die i.on{background:#2a1d10}
+.die.roll{animation:shake .12s infinite}
+@keyframes shake{0%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}100%{transform:rotate(-8deg)}}
+.dsum{font-size:26px;font-weight:800;margin-left:auto;color:var(--gold)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font-size:13px;padding:7px 9px}
+.acts button small{font-size:11px;opacity:.85}
+.acts .wide{grid-column:span 2;align-items:center}
+.hand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rc{border-radius:9px;padding:6px 0 4px;text-align:center;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.rc .ic{font-size:20px}
+.rc b{display:block;font-size:18px}
+.rc small{font-size:10px;opacity:.9}
+.devl{display:flex;flex-direction:column;gap:5px}
+.dv{display:flex;align-items:center;gap:8px;font-size:13px;background:rgba(0,0,0,.18);border-radius:8px;padding:5px 8px}
+.dv span.n{flex:1}
+.dv button{padding:3px 9px;font-size:12px}
+.mute{color:var(--mute);font-size:12px}
+#log{font-size:12.5px;line-height:1.45;max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#log div{padding:1px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+.bankrow{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+#modal{position:fixed;inset:0;background:rgba(3,10,18,.7);display:none;align-items:center;justify-content:center;z-index:20}
+#modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.mbox h3{margin:0 0 6px;font-size:19px}
+.mbox p{color:var(--mute);margin:0 0 12px;font-size:14px}
+.crow{display:grid;grid-template-columns:34px 1fr 32px 28px 32px;align-items:center;gap:8px;margin-bottom:6px}
+.crow .ri{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.crow small{display:block;color:var(--mute);font-size:11px}
+.crow b{text-align:center;font-size:17px}
+.crow button{padding:4px 0}
+.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tcols h5{margin:0 0 8px;font-size:13px;color:var(--gold)}
+.resp{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.resp div{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.2);padding:6px 10px;border-radius:8px;font-size:14px}
+.resp div span{flex:1}
+.pickgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.pickgrid button{display:flex;flex-direction:column;align-items:center;padding:8px 2px;font-size:12px;border:2px solid transparent}
+.pickgrid button.sel{border-color:var(--gold);background:#3a5a7a}
+.pickgrid button .ic{font-size:20px}
+.rules{font-size:14px;line-height:1.55;color:#d6e1ea}
+.rules h4{margin:12px 0 4px;color:var(--gold)}
+.rules ul{margin:4px 0;padding-left:20px}
+.scores{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.scores div{display:flex;justify-content:space-between;background:rgba(0,0,0,.2);padding:6px 10px;border-radius:8px}
+#banner{max-width:94%;white-space:normal;text-align:center;border-radius:14px}
+@media (max-width:860px){
+  header{right:0}
+  header h1 span{display:none}
+  aside{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:44vh}
+  #banner,#toast{left:50%}
+  #banner{top:64px}
+}
+/* SVG */
+.hv{fill:rgba(255,255,255,.55);stroke:#fff;stroke-width:2;cursor:pointer;animation:pulse 1s infinite alternate}
+.hv:hover{fill:var(--gold)}
+.he{stroke:rgba(255,255,255,.75);stroke-width:6;stroke-linecap:round;stroke-dasharray:6 6;pointer-events:none;animation:dash 1s linear infinite}
+.hehit{stroke:transparent;stroke-width:18;cursor:pointer}
+.hehit:hover+.he,.hehit:hover{stroke:rgba(242,196,90,.55)}
+.ht{fill:rgba(255,255,255,.08);stroke:#fff;stroke-width:3;stroke-dasharray:8 6;cursor:pointer}
+.ht:hover{fill:rgba(242,196,90,.3)}
+.flash{fill:rgba(255,246,190,.55);pointer-events:none;animation:flash 1.2s ease-out forwards}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+@keyframes pulse{from{r:7}to{r:11}}
+@keyframes dash{to{stroke-dashoffset:-24}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>⛵ Hextide <span>· Quần Đảo Thương Hội</span></h1>
+    <div class="sp"></div>
+    <button class="ghost" onclick="showRules()">📖 Luật chơi</button>
+    <button onclick="confirmNew()">🔄 Ván mới</button>
+  </header>
+  <main>
+    <section id="boardWrap">
+      <div id="scene"></div><div id="vignette"></div>
+      <div id="banner"></div>
+      <div id="toast"></div>
+    </section>
+    <aside id="side"></aside>
+  </main>
+</div>
+<div id="modal"></div>
+
+<script>
+/* ================== CONSTANTS ================== */
+const Q = new URLSearchParams(location.search);
+let DEMO = Q.has('demo') || location.hash==='#demo';
+let SPEED = DEMO ? 0.03 : 1;
+function startDemo(speed=0.03){ DEMO=true; SPEED=speed; newGame(); } // debug: AI vs AI
+const RES = ['wood','brick','wool','grain','ore'];
+const RI = {
+  wood:{n:'Gỗ',i:'🌲',c:'#3d7a35'}, brick:{n:'Đất sét',i:'🧱',c:'#b45a32'},
+  wool:{n:'Len',i:'🐑',c:'#7fae48'}, grain:{n:'Lúa',i:'🌾',c:'#cf9e33'}, ore:{n:'Quặng',i:'⛏️',c:'#6f7586'}
+};
+const TN = {wood:'Rừng thông',brick:'Đồi đất sét',wool:'Đồng cỏ',grain:'Ruộng lúa',ore:'Núi quặng',desert:'Hoang mạc'};
+const COST = {road:{wood:1,brick:1}, settlement:{wood:1,brick:1,wool:1,grain:1}, city:{grain:2,ore:3}, dev:{wool:1,grain:1,ore:1}};
+const DEV = {
+  knight:{n:'Vệ binh',i:'🛡️',d:'Dời Toán cướp & cướp 1 lá bài'},
+  road:{n:'Mở đường',i:'🛤️',d:'Xây miễn phí 2 con đường'},
+  plenty:{n:'Mùa bội thu',i:'🎁',d:'Lấy 2 tài nguyên bất kỳ từ kho'},
+  mono:{n:'Độc quyền',i:'💰',d:'Lấy hết 1 loại tài nguyên của mọi người'}
+};
+const PCOL = ['#e0533d','#3f7fd9','#38a85a','#9a5fd6'];
+const PNAME = ['Bạn','Hải Âu','Rái Cá','Bồ Nông'];
+const S = 60, W = Math.sqrt(3)*S;
+const WIN = 10;
+
+/* ================== UTILS ================== */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms*SPEED));
+const rand = n => Math.floor(Math.random()*n);
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
+const PIPS = n => n ? 6-Math.abs(7-n) : 0;
+const zero = () => ({wood:0,brick:0,wool:0,grain:0,ore:0});
+const sum = o => RES.reduce((a,r)=>a+(o[r]||0),0);
+const resStr = o => RES.filter(r=>o[r]).map(r=>`${RI[r].i}${o[r]}`).join(' ');
+const hexPts = (x,y,s) => [...Array(6)].map((_,k)=>{const a=Math.PI/180*(60*k-30);return `${(x+s*Math.cos(a)).toFixed(1)},${(y+s*Math.sin(a)).toFixed(1)}`;}).join(' ');
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+
+let G = null, B = null, pending = null, M = null, T = null, BT = null;
+
+/* ================== BOARD ================== */
+function buildBoard(){
+  const coords=[]; for(let q=-2;q<=2;q++) for(let r=-2;r<=2;r++) if(Math.abs(q+r)<=2) coords.push([q,r]);
+  const types = shuffle(['wood','wood','wood','wood','brick','brick','brick','wool','wool','wool','wool','grain','grain','grain','grain','ore','ore','ore','desert']);
+  const tiles=[], V=[], E=[], vmap={}, emap={};
+  coords.forEach(([q,r],i)=>{
+    const x=W*(q+r/2), y=1.5*S*r;
+    const t={id:i,q,r,x,y,type:types[i],num:0,v:[],e:[]};
+    for(let k=0;k<6;k++){
+      const a=Math.PI/180*(60*k-30), vx=x+S*Math.cos(a), vy=y+S*Math.sin(a);
+      const key=Math.round(vx)+','+Math.round(vy);
+      let id=vmap[key];
+      if(id===undefined){ id=V.length; vmap[key]=id; V.push({id,x:vx,y:vy,tiles:[],adj:[],edges:[],b:null,harbor:null}); }
+      V[id].tiles.push(i); t.v.push(id);
+    }
+    for(let k=0;k<6;k++){
+      const a=t.v[k], b=t.v[(k+1)%6], key=Math.min(a,b)+'-'+Math.max(a,b);
+      let id=emap[key];
+      if(id===undefined){ id=E.length; emap[key]=id; E.push({id,a,b,tiles:[],road:null}); V[a].edges.push(id); V[b].edges.push(id); V[a].adj.push(b); V[b].adj.push(a); }
+      E[id].tiles.push(i); t.e.push(id);
+    }
+    tiles.push(t);
+  });
+  // numbers, no adjacent 6/8
+  const hd=(a,b)=>(Math.abs(a.q-b.q)+Math.abs(a.r-b.r)+Math.abs(a.q+a.r-b.q-b.r))/2;
+  const land=tiles.filter(t=>t.type!=='desert');
+  const nums=[2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
+  for(let tries=0;tries<3000;tries++){
+    shuffle(nums); land.forEach((t,i)=>t.num=nums[i]);
+    const hot=land.filter(t=>t.num===6||t.num===8);
+    if(!hot.some(a=>hot.some(b=>a!==b&&hd(a,b)===1))) break;
+  }
+  // harbors
+  const coast=E.filter(e=>e.tiles.length===1).map(e=>({e,ang:Math.atan2((V[e.a].y+V[e.b].y)/2,(V[e.a].x+V[e.b].x)/2)})).sort((a,b)=>a.ang-b.ang);
+  const ht=shuffle(['any','any','any','any','wood','brick','wool','grain','ore']);
+  const harbors=[];
+  [0,3,7,10,13,17,20,23,27].forEach((ix,k)=>{ const e=coast[ix].e; harbors.push({type:ht[k],edge:e.id}); V[e.a].harbor=ht[k]; V[e.b].harbor=ht[k]; });
+  return {tiles,V,E,harbors};
+}
+
+/* ================== GAME SETUP ================== */
+function newGame(){
+  closeModal(); pending=null;
+  B = buildBoard();
+  const start = rand(4);
+  G = {
+    seed: rand(1e6), start, cur:start, phase:'setup', turn:0,
+    bank:{wood:19,brick:19,wool:19,grain:19,ore:19},
+    deck: shuffle([...Array(14).fill('knight'),...Array(5).fill('vp'),'road','road','plenty','plenty','mono','mono']),
+    robber: B.tiles.find(t=>t.type==='desert').id,
+    dice:[3,4], rolling:false, devPlayed:false, busy:false, over:false, winner:null,
+    longest:null, army:null, flash:[], log:[], gen:(G?G.gen+1:1),
+    players: PNAME.map((n,i)=>({id:i,name:n,color:PCOL[i],ai:i!==0||DEMO,res:zero(),dev:[],newDev:[],vpCards:0,knights:0,roads:15,settlements:5,cities:4,roadLen:0}))
+  };
+  renderStatic(); render();
+  log(`<b>Ván mới!</b> ${nm(start)} đi trước.`);
+  runSetup(G.gen);
+}
+function confirmNew(){
+  openModal(`<h3>Bắt đầu ván mới?</h3><p>Ván hiện tại sẽ bị bỏ.</p><div class="mact"><button class="ghost" onclick="closeModal()">Hủy</button><button class="pri" onclick="newGame()">Ván mới</button></div>`);
+}
+const alive = gen => G && G.gen===gen && !G.over;
+
+async function runSetup(gen){
+  const order=[0,1,2,3,3,2,1,0].map(i=>(i+G.start)%4);
+  for(let k=0;k<8;k++){
+    if(!alive(gen)) return;
+    const p=G.players[order[k]], second=k>=4;
+    G.cur=p.id; render();
+    let v,e;
+    if(p.ai){
+      await sleep(550); if(!alive(gen)) return;
+      v=aiSetupVertex(p); placeSettlement(p,v,true); render();
+      await sleep(350); if(!alive(gen)) return;
+      e=aiSetupRoad(p,v); placeRoad(p,e,true);
+    } else {
+      v=await pick('vertex', B.V.filter(x=>distanceOK(x.id)).map(x=>x.id), `Chọn vị trí đặt <b>Làng ${second?'thứ hai':'đầu tiên'}</b>`);
+      if(!alive(gen)) return;
+      placeSettlement(p,v,true); render();
+      e=await pick('edge', B.V[v].edges.filter(id=>B.E[id].road===null), 'Đặt một <b>con đường</b> nối với làng vừa xây');
+      if(!alive(gen)) return;
+      placeRoad(p,e,true);
+    }
+    if(second){
+      const got=zero();
+      B.V[v].tiles.forEach(t=>{const ty=B.tiles[t].type; if(ty!=='desert'&&G.bank[ty]>0){p.res[ty]++;G.bank[ty]--;got[ty]++;}});
+      log(`${nm(p.id)} nhận tài nguyên khởi đầu ${resStr(got)}`);
+    }
+    render();
+  }
+  G.phase='roll'; G.cur=G.start;
+  startTurn();
+}
+
+/* ================== RULES / HELPERS ================== */
+const nm = id => `<b style="color:${PCOL[id]}">${G.players[id].name}</b>`;
+const cur = () => G.players[G.cur];
+function log(html){ G.log.unshift(html); if(G.log.length>120) G.log.pop(); }
+function canAfford(p,c){ return RES.every(r=>p.res[r]>=(c[r]||0)); }
+function pay(p,c){ RES.forEach(r=>{const n=c[r]||0; p.res[r]-=n; G.bank[r]+=n;}); }
+function distanceOK(vid){ const v=B.V[vid]; return !v.b && v.adj.every(a=>!B.V[a].b); }
+function validSettlements(p){ return B.V.filter(v=>distanceOK(v.id) && v.edges.some(e=>B.E[e].road===p.id)).map(v=>v.id); }
+function mySettlements(p){ return B.V.filter(v=>v.b&&v.b.p===p.id&&!v.b.city).map(v=>v.id); }
+function validRoads(p){
+  if(p.roads<=0) return [];
+  return B.E.filter(e=>{
+    if(e.road!==null) return false;
+    return [e.a,e.b].some(w=>{
+      const v=B.V[w];
+      if(v.b && v.b.p===p.id) return true;
+      if(v.b && v.b.p!==p.id) return false;
+      return v.edges.some(x=>x!==e.id && B.E[x].road===p.id);
+    });
+  }).map(e=>e.id);
+}
+function ratio(p,r){
+  let best=4;
+  B.V.forEach(v=>{ if(v.b&&v.b.p===p.id&&v.harbor){ if(v.harbor==='any') best=Math.min(best,3); else if(v.harbor===r) best=2; } });
+  return best;
+}
+function vp(p,hidden=true){
+  let s=0;
+  B.V.forEach(v=>{ if(v.b&&v.b.p===p.id) s+=v.b.city?2:1; });
+  if(G.longest===p.id) s+=2;
+  if(G.army===p.id) s+=2;
+  if(hidden) s+=p.vpCards;
+  return s;
+}
+function longestRoad(pid){
+  let best=0;
+  const blocked=w=>{const b=B.V[w].b; return b && b.p!==pid;};
+  const used=new Set();
+  const dfs=(w)=>{
+    let m=used.size;
+    if(used.size>0 && blocked(w)) return m;
+    for(const eid of B.V[w].edges){
+      const e=B.E[eid];
+      if(e.road!==pid||used.has(eid)) continue;
+      used.add(eid); m=Math.max(m,dfs(e.a===w?e.b:e.a)); used.delete(eid);
+    }
+    return m;
+  };
+  B.V.forEach(v=>{ if(v.edges.some(e=>B.E[e].road===pid)) best=Math.max(best,dfs(v.id)); });
+  return best;
+}
+function updateLongest(){
+  G.players.forEach(p=>p.roadLen=longestRoad(p.id));
+  const max=Math.max(...G.players.map(p=>p.roadLen)), h=G.longest;
+  if(h!==null && G.players[h].roadLen===max && max>=5) return;
+  const top=G.players.filter(p=>p.roadLen===max && max>=5);
+  const nw = top.length===1 ? top[0].id : null;
+  if(nw!==h){
+    G.longest=nw;
+    if(nw!==null) log(`🛤️ ${nm(nw)} giành <b>Thương lộ dài nhất</b> (${max} đoạn)`);
+    else log(`🛤️ Danh hiệu Thương lộ dài nhất bị bỏ trống`);
+  }
+}
+function updateArmy(p){
+  const h=G.army;
+  if(p.knights>=3 && h!==p.id && (h===null || p.knights>G.players[h].knights)){
+    G.army=p.id; log(`🛡️ ${nm(p.id)} giành <b>Đội vệ binh mạnh nhất</b> (${p.knights})`);
+  }
+}
+function placeSettlement(p,v,free){
+  if(!free) pay(p,COST.settlement);
+  B.V[v].b={p:p.id,city:false}; p.settlements--;
+  log(`${nm(p.id)} xây một Làng 🏠`);
+  updateLongest();
+}
+function placeRoad(p,e,free){
+  if(!free) pay(p,COST.road);
+  B.E[e].road=p.id; p.roads--;
+  updateLongest();
+}
+function placeCity(p,v){
+  pay(p,COST.city); B.V[v].b.city=true; p.settlements++; p.cities--;
+  log(`${nm(p.id)} nâng cấp thành Thành phố 🏰`);
+}
+function buyDev(p){
+  pay(p,COST.dev); const c=G.deck.pop();
+  if(c==='vp') p.vpCards++; else p.newDev.push(c);
+  log(`${nm(p.id)} mua 1 thẻ Kế sách 📜`);
+  return c;
+}
+function steal(p,v){
+  const pool=[]; RES.forEach(r=>{for(let i=0;i<v.res[r];i++) pool.push(r);});
+  if(!pool.length) return;
+  const r=pool[rand(pool.length)]; v.res[r]--; p.res[r]++;
+  const seen = (p.id===0||v.id===0) && !DEMO;
+  log(`${nm(p.id)} cướp ${seen?RI[r].i+' '+RI[r].n:'1 lá bài'} của ${nm(v.id)}`);
+}
+function checkWin(){
+  if(!G || G.over || G.phase==='setup') return false;
+  const p=cur();
+  if(vp(p)>=WIN){
+    G.over=true; G.winner=p.id; pending=null; render();
+    log(`🏆 ${nm(p.id)} chiến thắng với ${vp(p)} điểm!`);
+    const rows=[...G.players].sort((a,b)=>vp(b)-vp(a)).map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${vp(q)} điểm${q.vpCards?` (gồm ${q.vpCards} Kỳ quan)`:''}</span></div>`).join('');
+    openModal(`<h3>🏆 ${p.id===0&&!DEMO?'Bạn đã chiến thắng!':p.name+' chiến thắng!'}</h3><p>Sau ${G.turn} lượt chơi.</p><div class="scores">${rows}</div><div class="mact"><button class="ghost" onclick="closeModal()">Xem bàn cờ</button><button class="pri" onclick="newGame()">Chơi ván mới</button></div>`);
+    return true;
+  }
+  return false;
+}
+
+/* ================== TURN FLOW ================== */
+async function startTurn(){
+  if(!G||G.over) return;
+  const p=cur(), gen=G.gen;
+  G.turn++; G.devPlayed=false; G.phase='roll';
+  p.dev.push(...p.newDev); p.newDev=[];
+  log(`<span class="mute">— Lượt ${G.turn}: ${p.name} —</span>`);
+  render();
+  if(checkWin()) return;
+  if(p.ai) await aiTurn(p,gen);
+}
+function endTurn(){
+  if(G.over) return;
+  G.cur=(G.cur+1)%4; G.phase='roll'; render();
+  setTimeout(startTurn,30);
+}
+async function doRoll(){
+  const gen=G.gen;
+  G.busy=true; G.rolling=true; render();
+  for(let i=0;i<8;i++){ G.dice=[1+rand(6),1+rand(6)]; renderSide(); await sleep(60); }
+  G.rolling=false;
+  const a=1+rand(6), b=1+rand(6); G.dice=[a,b];
+  const s=a+b;
+  log(`🎲 ${nm(G.cur)} gieo được <b>${s}</b>`);
+  render();
+  if(s===7) await handleSeven(gen); else produce(s);
+  if(!alive(gen)) return;
+  G.phase='main'; G.busy=false; render();
+}
+function produce(n){
+  const owed=G.players.map(()=>zero());
+  const hits=B.tiles.filter(t=>t.num===n);
+  G.flash=hits.filter(t=>t.id!==G.robber).map(t=>t.id);
+  hits.forEach(t=>{ if(t.id===G.robber) return; t.v.forEach(vid=>{const b=B.V[vid].b; if(b) owed[b.p][t.type]+=b.city?2:1;}); });
+  RES.forEach(r=>{
+    const tot=owed.reduce((a,o)=>a+o[r],0);
+    if(!tot||G.bank[r]>=tot) return;
+    const takers=owed.filter(o=>o[r]>0).length;
+    if(takers===1) owed.forEach(o=>{ if(o[r]) o[r]=G.bank[r]; });
+    else { owed.forEach(o=>o[r]=0); log(`Kho hết ${RI[r].n} — không ai nhận.`); }
+  });
+  let any=false;
+  owed.forEach((o,i)=>{ if(sum(o)){ any=true; RES.forEach(r=>{G.players[i].res[r]+=o[r]; G.bank[r]-=o[r];}); log(`${nm(i)} nhận ${resStr(o)}`);} });
+  if(!any) log('<span class="mute">Không ai nhận được tài nguyên.</span>');
+  if(window.Board3D) window.Board3D.flash(G.flash);
+}
+async function handleSeven(gen){
+  log(`☠️ Số 7! Toán cướp xuất hiện.`);
+  for(const q of G.players){
+    const tot=sum(q.res);
+    if(tot<=7) continue;
+    const n=Math.floor(tot/2);
+    if(q.ai) aiDiscard(q,n);
+    else {
+      const sel=await counterModal({title:`Bỏ ${n} lá bài`,desc:`Bạn có ${tot} lá (>7), phải trả lại kho một nửa.`,max:{...q.res},total:n,ok:'Bỏ bài'});
+      if(!alive(gen)) return;
+      RES.forEach(r=>{q.res[r]-=sel[r]; G.bank[r]+=sel[r];});
+      log(`${nm(0)} bỏ ${resStr(sel)}`);
+    }
+    render();
+  }
+  await moveRobber(cur(),gen);
+}
+async function moveRobber(p,gen){
+  let t;
+  if(p.ai){ await sleep(450); t=aiRobberTile(p); }
+  else t=await pick('tile', B.tiles.filter(x=>x.id!==G.robber).map(x=>x.id), 'Chọn ô đất để dời <b>Toán cướp</b> tới');
+  if(!alive(gen)) return;
+  G.robber=t; log(`${nm(p.id)} dời Toán cướp tới ${TN[B.tiles[t].type]}${B.tiles[t].num?' ('+B.tiles[t].num+')':''}`);
+  render();
+  const vic=[...new Set(B.tiles[t].v.map(v=>B.V[v].b).filter(b=>b&&b.p!==p.id).map(b=>b.p))].map(i=>G.players[i]).filter(q=>sum(q.res)>0);
+  if(!vic.length) return;
+  let v;
+  if(p.ai) v=vic.sort((a,b)=>vp(b,false)-vp(a,false)||sum(b.res)-sum(a.res))[0];
+  else if(vic.length===1) v=vic[0];
+  else { v=await choosePlayerModal(vic); if(!alive(gen)) return; }
+  steal(p,v); render();
+}
+async function playDev(p,card){
+  const i=p.dev.indexOf(card), gen=G.gen;
+  if(i<0||G.devPlayed) return false;
+  p.dev.splice(i,1); G.devPlayed=true;
+  log(`${nm(p.id)} dùng thẻ ${DEV[card].i} <b>${DEV[card].n}</b>`);
+  render();
+  if(card==='knight'){
+    p.knights++; updateArmy(p); render();
+    await moveRobber(p,gen);
+  } else if(card==='road'){
+    for(let k=0;k<2;k++){
+      const valid=validRoads(p); if(!valid.length) break;
+      const e = p.ai ? aiRoad(p) : await pick('edge',valid,`Mở đường: đặt đường miễn phí <b>${k+1}/2</b>`,true);
+      if(!alive(gen)||e==null) break;
+      placeRoad(p,e,true); render(); if(p.ai) await sleep(300);
+    }
+  } else if(card==='plenty'){
+    const sel = p.ai ? aiPlenty(p) : await counterModal({title:'🎁 Mùa bội thu',desc:'Chọn 2 tài nguyên để lấy từ kho.',max:{...G.bank},total:Math.min(2,sum(G.bank)),ok:'Nhận'});
+    if(!alive(gen)) return;
+    RES.forEach(r=>{const n=Math.min(sel[r],G.bank[r]); p.res[r]+=n; G.bank[r]-=n;});
+    log(`${nm(p.id)} nhận ${resStr(sel)} từ kho`);
+  } else if(card==='mono'){
+    let r;
+    if(p.ai) r=bestMono(p)||'ore';
+    else { const s=await counterModal({title:'💰 Độc quyền',desc:'Chọn 1 loại tài nguyên — mọi người phải đưa hết loại đó cho bạn.',max:{wood:1,brick:1,wool:1,grain:1,ore:1},total:1,ok:'Chọn'}); r=RES.find(x=>s[x]); }
+    if(!alive(gen)) return;
+    let got=0; G.players.forEach(q=>{ if(q!==p){ got+=q.res[r]; p.res[r]+=q.res[r]; q.res[r]=0; } });
+    log(`${nm(p.id)} độc quyền ${RI[r].i} ${RI[r].n}: thu được ${got} lá`);
+  }
+  render(); return true;
+}
+
+/* ================== AI ================== */
+function prodOf(p){
+  const r=zero();
+  B.V.forEach(v=>{ if(v.b&&v.b.p===p.id) v.tiles.forEach(t=>{const T=B.tiles[t]; if(T.type!=='desert') r[T.type]+=PIPS(T.num)*(v.b.city?2:1);}); });
+  return r;
+}
+function vScore(vid,p){
+  const v=B.V[vid], pr=prodOf(p); let s=0; const seen=new Set();
+  v.tiles.forEach(t=>{const T=B.tiles[t]; if(T.type==='desert') return; let w=PIPS(T.num); if(T.id===G.robber) w*=0.5; if(pr[T.type]===0) w*=1.3; if(T.type==='ore'||T.type==='grain') w*=1.08; s+=w; seen.add(T.type);});
+  s+=seen.size*0.6;
+  if(v.harbor) s += v.harbor==='any' ? 0.9 : (pr[v.harbor]>=5 ? 2.2 : 0.4);
+  return s;
+}
+function aiSetupVertex(p){
+  let best=null,bs=-1;
+  B.V.forEach(v=>{ if(!distanceOK(v.id)) return; const s=vScore(v.id,p)+Math.random()*0.8; if(s>bs){bs=s;best=v.id;} });
+  return best;
+}
+function edgeScore(p,eid){
+  const e=B.E[eid]; let s=0;
+  [e.a,e.b].forEach(w=>{
+    const V=B.V[w]; if(V.b) return;
+    if(distanceOK(w) && !V.edges.some(x=>x!==eid&&B.E[x].road===p.id)) s=Math.max(s,vScore(w,p));
+    V.adj.forEach(x=>{ if(distanceOK(x)) s=Math.max(s,vScore(x,p)*0.55); });
+  });
+  return s+Math.random()*0.4;
+}
+function aiSetupRoad(p,v){
+  let best=null,bs=-1;
+  B.V[v].edges.forEach(eid=>{ if(B.E[eid].road!==null) return; const s=edgeScore(p,eid); if(s>bs){bs=s;best=eid;} });
+  return best;
+}
+function aiRoad(p){
+  const valid=validRoads(p); if(!valid.length) return null;
+  let best=null,bs=-Infinity;
+  valid.forEach(eid=>{ const s=edgeScore(p,eid); if(s>bs){bs=s;best=eid;} });
+  return best;
+}
+function aiGoalCost(p){
+  const spots=validSettlements(p).length, mys=mySettlements(p).length;
+  if(p.cities>0 && mys && (p.res.ore>=2 || (spots===0 && p.res.ore>=1))) return COST.city;
+  if(spots>0 && p.settlements>0) return COST.settlement;
+  if(p.roads>0 && p.settlements>0 && validRoads(p).length) return COST.road;
+  if(p.cities>0 && mys) return COST.city;
+  return COST.dev;
+}
+function aiDiscard(p,n){
+  const goal=aiGoalCost(p), d=zero();
+  for(let i=0;i<n;i++){
+    let best=null,bs=-Infinity;
+    RES.forEach(r=>{ if(p.res[r]<=0) return; const s=p.res[r]-(goal[r]||0)*0.9+Math.random()*0.3; if(s>bs){bs=s;best=r;} });
+    p.res[best]--; G.bank[best]++; d[best]++;
+  }
+  log(`${nm(p.id)} bỏ ${n} lá bài${DEMO?'':''}`);
+}
+function aiRobberTile(p){
+  const opp=G.players.filter(q=>q!==p), lead=Math.max(...opp.map(q=>vp(q,false)));
+  let best=null,bs=-Infinity;
+  B.tiles.forEach(t=>{
+    if(t.id===G.robber) return;
+    let s=0, mine=false;
+    t.v.forEach(vid=>{ const b=B.V[vid].b; if(!b) return; if(b.p===p.id){mine=true;return;} const q=G.players[b.p]; s+=PIPS(t.num)*(b.city?2:1)*(vp(q,false)===lead?1.5:1)+(sum(q.res)>0?0.6:0); });
+    if(mine) s-=100;
+    s+=Math.random()*0.5;
+    if(s>bs){bs=s;best=t.id;}
+  });
+  return best;
+}
+function aiPlenty(p){
+  const goal=aiGoalCost(p), sel=zero(); let n=0;
+  RES.forEach(r=>{ let need=(goal[r]||0)-p.res[r]; while(need>0&&n<2&&G.bank[r]-sel[r]>0){sel[r]++;n++;need--;} });
+  const fb=['ore','grain','wool','wood','brick'];
+  while(n<2){ const r=fb.find(x=>G.bank[x]-sel[x]>0); if(!r) break; sel[r]++; n++; }
+  return sel;
+}
+function bestMono(p){
+  let best=null,bs=2;
+  RES.forEach(r=>{ const t=G.players.reduce((a,q)=>a+(q!==p?q.res[r]:0),0); if(t>bs){bs=t;best=r;} });
+  return best;
+}
+function aiBankTrade(p){
+  const goal=aiGoalCost(p);
+  const missing=RES.filter(r=>p.res[r]<(goal[r]||0) && G.bank[r]>0);
+  if(!missing.length) return false;
+  const need=missing.reduce((a,r)=>a+(goal[r]-p.res[r]),0);
+  let tradable=0; RES.forEach(g=>{ const sur=p.res[g]-(goal[g]||0); if(sur>0) tradable+=Math.floor(sur/ratio(p,g)); });
+  if(tradable<need) return false;
+  const want=missing[0];
+  let give=null,gs=-1;
+  RES.forEach(g=>{ if(g===want) return; const sur=p.res[g]-(goal[g]||0), rt=ratio(p,g); if(sur>=rt && sur-rt>gs){gs=sur-rt;give=g;} });
+  if(!give) return false;
+  const rt=ratio(p,give);
+  p.res[give]-=rt; G.bank[give]+=rt; p.res[want]++; G.bank[want]--;
+  log(`${nm(p.id)} đổi với kho ${RI[give].i}${rt} → ${RI[want].i}1`);
+  return true;
+}
+function aiAccepts(ai,recv,give){
+  if(!canAfford(ai,give)) return false;
+  if(vp(G.players[0],false)>=WIN-2) return false;
+  const goal=aiGoalCost(ai);
+  let gain=0,loss=0;
+  RES.forEach(r=>{
+    const need=(goal[r]||0)-ai.res[r];
+    if(recv[r]) gain+=recv[r]*(need>0?1.7:(ai.res[r]>=3?0.6:1));
+    if(give[r]){ const after=ai.res[r]-give[r]; loss+=give[r]*(after<(goal[r]||0)?1.8:(ai.res[r]>=4?0.7:1)); }
+  });
+  return gain>loss+0.15;
+}
+async function aiAct(p){
+  // dev cards
+  if(!G.devPlayed){
+    if(p.dev.includes('mono') && bestMono(p)){ await playDev(p,'mono'); return true; }
+    if(p.dev.includes('plenty')){ const g=aiGoalCost(p); if(RES.some(r=>p.res[r]<(g[r]||0))){ await playDev(p,'plenty'); return true; } }
+    if(p.dev.includes('road') && p.roads>=2 && validSettlements(p).length===0 && validRoads(p).length){ await playDev(p,'road'); return true; }
+    if(p.dev.includes('knight')){
+      const onMe=B.tiles[G.robber].v.some(v=>B.V[v].b&&B.V[v].b.p===p.id);
+      const armyChance=p.knights+1>=3 && G.army!==p.id && (G.army===null||p.knights+1>G.players[G.army].knights);
+      if(onMe||armyChance||Math.random()<0.3){ await playDev(p,'knight'); return true; }
+    }
+  }
+  if(p.cities>0 && canAfford(p,COST.city)){
+    const s=mySettlements(p);
+    if(s.length){ const v=s.sort((a,b)=>vScore(b,p)-vScore(a,p))[0]; placeCity(p,v); return true; }
+  }
+  if(p.settlements>0 && canAfford(p,COST.settlement)){
+    const s=validSettlements(p);
+    if(s.length){ const v=s.sort((a,b)=>vScore(b,p)-vScore(a,p))[0]; placeSettlement(p,v,false); return true; }
+  }
+  if(p.roads>0 && canAfford(p,COST.road) && p.settlements>0 && validSettlements(p).length===0){
+    const e=aiRoad(p); if(e!==null){ placeRoad(p,e,false); return true; }
+  }
+  const goal=aiGoalCost(p);
+  if(G.deck.length && canAfford(p,COST.dev) && (goal===COST.dev || sum(p.res)>=8 || (p.settlements===0&&p.cities===0))){ buyDev(p); return true; }
+  if(aiBankTrade(p)) return true;
+  if(p.roads>0 && canAfford(p,COST.road) && sum(p.res)>=7){ const e=aiRoad(p); if(e!==null){ placeRoad(p,e,false); return true; } }
+  return false;
+}
+async function aiTurn(p,gen){
+  await sleep(650); if(!alive(gen)) return;
+  if(p.dev.includes('knight') && B.tiles[G.robber].v.some(v=>B.V[v].b&&B.V[v].b.p===p.id)){
+    await playDev(p,'knight'); if(!alive(gen)||checkWin()) return;
+  }
+  await doRoll(); if(!alive(gen)) return;
+  for(let i=0;i<16;i++){
+    await sleep(420); if(!alive(gen)) return;
+    const acted=await aiAct(p); render();
+    if(checkWin()) return;
+    if(!acted) break;
+  }
+  await sleep(350); if(!alive(gen)) return;
+  endTurn();
+}
+
+/* ================== HUMAN INPUT ================== */
+function pick(kind,valid,msg,cancel=false){
+  return new Promise(res=>{ pending={kind,valid:new Set(valid),res,msg,cancel}; render(); });
+}
+function resolvePick(v){ if(!pending) return; const p=pending; pending=null; p.res(v); render(); }
+window.onBoardPick=(kind,id)=>{ if(pending && pending.kind===kind && pending.valid.has(id)) resolvePick(id); };
+const me = () => G.players[0];
+const canAct = () => G && G.cur===0 && !G.busy && !pending && !G.over && G.phase!=='setup' && !me().ai;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+
+async function act(a,arg){
+  if(!canAct()) return;
+  const p=me();
+  if(a==='roll'){ if(G.phase!=='roll') return; await doRoll(); checkWin(); return; }
+  if(a==='play'){
+    G.busy=true; render();
+    await playDev(p,arg);
+    if(G && !G.over){ G.busy=false; render(); checkWin(); }
+    return;
+  }
+  if(G.phase!=='main') return;
+  if(a==='end'){ endTurn(); return; }
+  if(a==='road'){
+    const v=validRoads(p); if(!v.length) return toast('Không còn vị trí hợp lệ để xây đường');
+    const e=await pick('edge',v,'Chọn cạnh để xây <b>đường</b>',true); if(e==null) return;
+    placeRoad(p,e,false);
+  } else if(a==='settlement'){
+    const v=validSettlements(p); if(!v.length) return toast('Không có vị trí hợp lệ — cần đường nối tới và cách làng khác ≥ 2 cạnh');
+    const x=await pick('vertex',v,'Chọn giao điểm để xây <b>Làng</b>',true); if(x==null) return;
+    placeSettlement(p,x,false);
+  } else if(a==='city'){
+    const v=mySettlements(p); if(!v.length) return toast('Bạn không có làng nào để nâng cấp');
+    const x=await pick('vertex',v,'Chọn làng để nâng cấp thành <b>Thành phố</b>',true); if(x==null) return;
+    placeCity(p,x);
+  } else if(a==='dev'){
+    const c=buyDev(p);
+    toast(c==='vp'?'🏛️ Bạn rút được Kỳ quan (+1 điểm bí mật)!':`📜 Bạn rút được: ${DEV[c].n}`);
+  } else if(a==='bank'){ openBankTrade(); return; }
+  else if(a==='trade'){ openPlayerTrade(); return; }
+  render(); checkWin();
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-a]'); if(!b||b.disabled) return;
+  act(b.dataset.a,b.dataset.arg);
+});
+
+/* ================== MODALS ================== */
+function openModal(html){ const m=$('#modal'); m.innerHTML=`<div class="mbox">${html}</div>`; m.classList.add('show'); }
+function closeModal(){ const m=$('#modal'); m.classList.remove('show'); m.innerHTML=''; }
+function counterModal(o){ return new Promise(res=>{ M={...o,sel:zero(),res}; drawCounter(); }); }
+function drawCounter(){
+  const s=M.sel, n=sum(s);
+  const rows=RES.map(r=>`<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}<small>có thể chọn: ${M.max[r]}</small></span><button onclick="cInc('${r}',-1)" ${s[r]<=0?'disabled':''}>−</button><b>${s[r]}</b><button onclick="cInc('${r}',1)" ${(s[r]>=M.max[r]||n>=M.total)?'disabled':''}>+</button></div>`).join('');
+  openModal(`<h3>${M.title}</h3><p>${M.desc}</p>${rows}<div class="mact"><button class="pri" onclick="cDone()" ${n!==M.total?'disabled':''}>${M.ok} (${n}/${M.total})</button></div>`);
+}
+function cInc(r,d){ M.sel[r]+=d; drawCounter(); }
+function cDone(){ const m=M; M=null; closeModal(); m.res(m.sel); }
+function choosePlayerModal(list){
+  return new Promise(res=>{
+    window._cp=id=>{ closeModal(); res(G.players[id]); };
+    openModal(`<h3>Cướp bài của ai?</h3><p>Chọn một người chơi có công trình cạnh ô này.</p><div class="resp">${list.map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span class="mute">${sum(q.res)} lá</span><button class="pri" onclick="_cp(${q.id})">Cướp</button></div>`).join('')}</div>`);
+  });
+}
+// --- bank trade
+function openBankTrade(){ BT={give:null,get:null}; drawBank(); }
+function drawBank(){
+  const p=me();
+  const gv=RES.map(r=>{const rt=ratio(p,r); return `<button class="${BT.give===r?'sel':''}" onclick="BT.give='${r}';drawBank()" ${p.res[r]<rt?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>${rt}:1 · có ${p.res[r]}</small></button>`;}).join('');
+  const gt=RES.map(r=>`<button class="${BT.get===r?'sel':''}" onclick="BT.get='${r}';drawBank()" ${(G.bank[r]<=0||r===BT.give)?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>kho ${G.bank[r]}</small></button>`).join('');
+  const ok=BT.give&&BT.get&&BT.give!==BT.get&&p.res[BT.give]>=ratio(p,BT.give)&&G.bank[BT.get]>0;
+  openModal(`<h3>🏦 Giao thương với Kho / Cảng</h3><p>Tỉ lệ mặc định 4:1. Làng/Thành ở cảng 3:1 hoặc cảng chuyên 2:1 cho tỉ lệ tốt hơn.</p>
+  <h5 style="margin:6px 0">Bạn đưa</h5><div class="pickgrid">${gv}</div>
+  <h5 style="margin:6px 0">Bạn nhận 1</h5><div class="pickgrid">${gt}</div>
+  <div class="mact"><button class="ghost" onclick="closeModal();render()">Đóng</button><button class="pri" onclick="doBank()" ${ok?'':'disabled'}>Đổi ${BT.give?RI[BT.give].i+ratio(p,BT.give):''} → ${BT.get?RI[BT.get].i+'1':''}</button></div>`);
+}
+function doBank(){
+  const p=me(), rt=ratio(p,BT.give);
+  p.res[BT.give]-=rt; G.bank[BT.give]+=rt; p.res[BT.get]++; G.bank[BT.get]--;
+  log(`${nm(0)} đổi với kho ${RI[BT.give].i}${rt} → ${RI[BT.get].i}1`);
+  if(p.res[BT.give]<rt) BT.give=null;
+  render(); drawBank();
+}
+// --- player trade
+function openPlayerTrade(){ T={give:zero(),want:zero(),resp:null}; drawTrade(); }
+function drawTrade(){
+  const p=me();
+  const col=(side)=>RES.map(r=>{
+    const v=T[side][r], other=side==='give'?'want':'give';
+    const mx=side==='give'?p.res[r]:9;
+    return `<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}${side==='give'?`<small>có ${p.res[r]}</small>`:''}</span><button onclick="tInc('${side}','${r}',-1)" ${v<=0?'disabled':''}>−</button><b>${v}</b><button onclick="tInc('${side}','${r}',1)" ${(v>=mx||T[other][r]>0)?'disabled':''}>+</button></div>`;
+  }).join('');
+  const ok=sum(T.give)>0&&sum(T.want)>0;
+  let resp='';
+  if(T.resp) resp=`<div class="resp">${T.resp.map(x=>{const q=G.players[x.id];return `<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${x.ok?'✅ Đồng ý':'❌ Từ chối'}</span>${x.ok?`<button class="pri" onclick="tAccept(${x.id})">Chốt</button>`:''}</div>`;}).join('')}</div>`;
+  openModal(`<h3>🤝 Giao thương với người chơi</h3><p>Đưa ra đề nghị; các thương nhân AI sẽ trả lời.</p>
+  <div class="tcols"><div><h5>Bạn đưa</h5>${col('give')}</div><div><h5>Bạn muốn nhận</h5>${col('want')}</div></div>${resp}
+  <div class="mact"><button class="ghost" onclick="closeModal();render()">Đóng</button><button class="pri" onclick="tPropose()" ${ok?'':'disabled'}>Gửi đề nghị</button></div>`);
+}
+function tInc(side,r,d){ T[side][r]+=d; T.resp=null; drawTrade(); }
+function tPropose(){ T.resp=G.players.filter(q=>q.id!==0).map(q=>({id:q.id,ok:aiAccepts(q,T.give,T.want)})); drawTrade(); }
+function tAccept(id){
+  const p=me(), q=G.players[id];
+  if(!canAfford(p,T.give)||!canAfford(q,T.want)) return;
+  RES.forEach(r=>{ p.res[r]+=T.want[r]-T.give[r]; q.res[r]+=T.give[r]-T.want[r]; });
+  log(`🤝 ${nm(0)} đổi ${resStr(T.give)} lấy ${resStr(T.want)} với ${nm(id)}`);
+  T={give:zero(),want:zero(),resp:null}; render(); drawTrade();
+}
+function showRules(first){
+  openModal(`<h3>📖 Luật chơi Hextide</h3><div class="rules">
+  <p style="color:#d6e1ea">Bạn và 3 thương nhân AI cùng khai phá một quần đảo lục giác. <b>Người đầu tiên đạt ${WIN} điểm</b> trong lượt của mình sẽ thắng.</p>
+  <h4>Khởi đầu</h4><ul><li>Mỗi người đặt 2 Làng + 2 Đường (thứ tự 1→4 rồi 4→1). Làng thứ hai cho ngay tài nguyên từ các ô xung quanh.</li><li>Làng phải cách mọi Làng/Thành khác ít nhất 2 cạnh.</li></ul>
+  <h4>Mỗi lượt</h4><ul><li><b>Gieo 2 xúc xắc</b>: mọi ô có số trùng tổng sẽ sản xuất — mỗi Làng kề ô nhận 1, Thành phố nhận 2 tài nguyên.</li>
+  <li><b>Số 7</b>: ai có hơn 7 lá phải bỏ một nửa; người gieo dời <b>Toán cướp</b> tới ô khác (ô đó ngừng sản xuất) và cướp 1 lá của người có công trình cạnh ô.</li>
+  <li><b>Giao thương</b>: với người chơi khác, hoặc với kho theo tỉ lệ 4:1 (cảng 3:1, cảng chuyên 2:1).</li>
+  <li><b>Xây dựng</b>: 🛤️ Đường = 🌲🧱 · 🏠 Làng = 🌲🧱🐑🌾 (1 điểm) · 🏰 Thành phố = 🌾2 ⛏️3 (2 điểm) · 📜 Thẻ Kế sách = 🐑🌾⛏️</li></ul>
+  <h4>Thẻ Kế sách</h4><ul><li>🛡️ Vệ binh (14) · 🛤️ Mở đường (2) · 🎁 Mùa bội thu (2) · 💰 Độc quyền (2) · 🏛️ Kỳ quan +1 điểm (5).</li><li>Mỗi lượt dùng tối đa 1 thẻ, không dùng thẻ vừa mua trong lượt đó.</li></ul>
+  <h4>Danh hiệu (+2 điểm)</h4><ul><li><b>Thương lộ dài nhất</b>: chuỗi đường liên tục ≥ 5 đoạn dài nhất (bị cắt bởi làng đối thủ).</li><li><b>Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.</li></ul>
+  </div><div class="mact">${first?'<button class="pri" onclick="newGame()">⛵ Bắt đầu chơi</button>':'<button class="pri" onclick="closeModal()">Đã hiểu</button>'}</div>`);
+}
+
+/* ================== RENDER ================== */
+function renderStatic(){ window.Board3D.build(B,G); }
+function render(){
+  if(!G) return;
+  if(window.Board3D) window.Board3D.update(G,pending);
+  renderBanner(); renderSide();
+}
+function renderBanner(){
+  let h='';
+  if(pending) h=`${pending.msg}${pending.cancel?' <button onclick="resolvePick(null)">Hủy</button>':''}`;
+  else if(G.over) h=`🏆 ${G.players[G.winner].name} đã chiến thắng!`;
+  else if(G.cur!==0||me().ai) h=`⏳ Lượt của ${nm(G.cur)}…`;
+  else if(G.phase==='roll') h='🎲 Lượt của bạn — gieo xúc xắc (có thể dùng thẻ Kế sách trước)';
+  else if(G.phase==='main' && !G.busy) h='🔨 Xây dựng, giao thương hoặc kết thúc lượt';
+  $('#banner').innerHTML=h;
+}
+const PIPMAP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieHTML=n=>`<div class="die ${G.rolling?'roll':''}">${[...Array(9)].map((_,i)=>`<i class="${PIPMAP[n].includes(i)?'on':''}"></i>`).join('')}</div>`;
+const costHTML=c=>RES.filter(r=>c[r]).map(r=>RI[r].i.repeat(c[r])).join('');
+function renderSide(){
+  if(!G) return;
+  const p=me(), ok=canAct(), main=ok&&G.phase==='main', devOk=ok&&!G.devPlayed&&(G.phase==='roll'||G.phase==='main');
+  const dis=b=>b?'':'disabled';
+  const players=G.players.map(q=>{
+    const devN=q.dev.length+q.newDev.length+q.vpCards;
+    const badges=(G.longest===q.id?'<span class="badge">🛤️ +2</span>':'')+(G.army===q.id?'<span class="badge">🛡️ +2</span>':'');
+    const shown = q.id===0&&!DEMO ? vp(q) : vp(q,false);
+    return `<div class="pl ${q.id===G.cur?'cur':''}"><div class="sw" style="background:${q.color}"></div>
+      <div><div class="pn">${q.name}${q.id===0&&!DEMO?'':' 🤖'}${badges}</div>
+      <div class="ps">🂠 ${sum(q.res)} · 📜 ${devN} · 🛡️ ${q.knights} · 🛤️ ${q.roadLen}</div></div>
+      <div class="vp">${shown}<small>điểm</small></div></div>`;
+  }).join('');
+  const hand=RES.map(r=>`<div class="rc" style="background:${RI[r].c}"><div class="ic">${RI[r].i}</div><b>${p.res[r]}</b><small>${RI[r].n}</small></div>`).join('');
+  const cnt={}; p.dev.forEach(c=>cnt[c]=(cnt[c]||0)+1);
+  const ncnt={}; p.newDev.forEach(c=>ncnt[c]=(ncnt[c]||0)+1);
+  let devs=Object.keys(DEV).filter(c=>cnt[c]||ncnt[c]).map(c=>`<div class="dv"><span>${DEV[c].i}</span><span class="n"><b>${DEV[c].n}</b> ×${(cnt[c]||0)+(ncnt[c]||0)}<br><span class="mute">${DEV[c].d}${ncnt[c]&&!cnt[c]?' · mới mua':''}</span></span><button data-a="play" data-arg="${c}" ${dis(devOk&&cnt[c])}>Dùng</button></div>`).join('');
+  if(p.vpCards) devs+=`<div class="dv"><span>🏛️</span><span class="n"><b>Kỳ quan</b> ×${p.vpCards}<br><span class="mute">+${p.vpCards} điểm bí mật</span></span></div>`;
+  if(!devs) devs='<div class="mute">Chưa có thẻ nào.</div>';
+  $('#side').innerHTML=`
+  <div class="card"><h4>Người chơi · đích ${WIN} điểm</h4>${players}</div>
+  <div class="card"><div class="dice">${dieHTML(G.dice[0])}${dieHTML(G.dice[1])}<div class="dsum">${G.dice[0]+G.dice[1]}</div></div>
+    <div style="margin-top:10px" class="acts">
+      <button class="pri wide" data-a="roll" ${dis(ok&&G.phase==='roll')}>🎲 Gieo xúc xắc</button>
+      <button data-a="road" ${dis(main&&canAfford(p,COST.road)&&p.roads>0)}>🛤️ Đường<small>${costHTML(COST.road)} · còn ${p.roads}</small></button>
+      <button data-a="settlement" ${dis(main&&canAfford(p,COST.settlement)&&p.settlements>0)}>🏠 Làng<small>${costHTML(COST.settlement)} · còn ${p.settlements}</small></button>
+      <button data-a="city" ${dis(main&&canAfford(p,COST.city)&&p.cities>0)}>🏰 Thành phố<small>${costHTML(COST.city)} · còn ${p.cities}</small></button>
+      <button data-a="dev" ${dis(main&&canAfford(p,COST.dev)&&G.deck.length>0)}>📜 Thẻ Kế sách<small>${costHTML(COST.dev)} · còn ${G.deck.length}</small></button>
+      <button data-a="bank" ${dis(main)}>🏦 Đổi với kho<small>4:1 · cảng 3:1 / 2:1</small></button>
+      <button data-a="trade" ${dis(main)}>🤝 Giao thương<small>với người chơi</small></button>
+      <button class="wide" data-a="end" ${dis(main)}>⏭️ Kết thúc lượt</button>
+    </div></div>
+  <div class="card"><h4>Tài nguyên của bạn</h4><div class="hand">${hand}</div></div>
+  <div class="card"><h4>Thẻ Kế sách</h4><div class="devl">${devs}</div></div>
+  <div class="card"><h4>Kho chung</h4><div class="bankrow">${RES.map(r=>`<span>${RI[r].i} ${G.bank[r]}</span>`).join('')}<span>📜 ${G.deck.length}</span></div></div>
+  <div class="card"><h4>Nhật ký</h4><div id="log">${G.log.map(l=>`<div>${l}</div>`).join('')}</div></div>`;
+}
+
+/* ================== BOOT ================== */
+window.bootGame=()=>{ if(DEMO) newGame(); else showRules(true); };
+</script>
+<script type="module" src="/src/board3d.js">
+</script>
+</body>
+</html>
