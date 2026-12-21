@@ -101,6 +101,43 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
   #banner,#toast{left:50%}
   #banner{top:64px}
 }
+/* setup screen */
+.setup{text-align:center}
+.setup .logo{font-size:42px;line-height:1}
+.setup h3{font-family:"Palatino Linotype","Book Antiqua",serif;font-size:24px;margin:6px 0 2px}
+.setup .lbl{display:block;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);margin:14px 0 6px}
+.setup input{width:100%;font:inherit;font-size:15px;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink)}
+.pcounts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pcount{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:2px solid transparent;background:rgba(255,255,255,.05)}
+.pcount b{font-size:16px}.pcount small{color:var(--mute);font-size:12px}
+.pcount .dots{display:flex;gap:4px;height:14px}.pcount .dots i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.3)}
+.pcount.sel,.wins button.sel{border-color:var(--gold);background:rgba(242,196,90,.14)}
+.wins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wins button{border:2px solid transparent;background:rgba(255,255,255,.05)}
+#diceLayer{position:absolute;inset:0;right:394px;z-index:5;pointer-events:none;opacity:0;transition:opacity .35s}
+#diceLayer.show{opacity:1}
+#diceLayer canvas{width:100%;height:100%;display:block}
+#diceSum{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%) scale(.6);font:800 64px/1 "Palatino Linotype",serif;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.7);opacity:0;transition:.3s}
+#diceSum.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#diceSum.seven{color:#ff8a6a}
+@media (max-width:860px){ #diceLayer{right:0;bottom:44vh} }
+/* tutorial coach */
+#coach{position:absolute;z-index:7;left:16px;bottom:16px;width:min(380px,calc(100% - 32px));background:rgba(18,32,48,.94);border:1px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;font-size:14px;line-height:1.5}
+#coach.show{display:block;animation:coachIn .35s ease-out}
+@keyframes coachIn{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+#coach .ch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#coach .ci{font-size:22px}
+#coach .ch b{flex:1;font-size:15px;color:var(--gold)}
+#coach .cn{font-size:11px;color:var(--mute)}
+#coach .cb{color:#dfe8ef}
+#coach .cf{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+#coach .cf button{padding:6px 12px;font-size:13px}
+.coach-hl{outline:3px solid var(--gold)!important;outline-offset:3px;border-radius:10px;animation:hl 1s ease-in-out infinite alternate}
+@keyframes hl{from{outline-color:rgba(242,196,90,1)}to{outline-color:rgba(242,196,90,.25)}}
+.tutsw{display:flex;gap:10px;align-items:center;text-align:left;margin-top:14px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);cursor:pointer}
+.tutsw input{width:18px;height:18px;accent-color:#d99a2b}
+.tutsw small{color:var(--mute)}
+@media (max-width:860px){ #coach{bottom:calc(44vh + 16px)} }
 /* SVG */
 .hv{fill:rgba(255,255,255,.55);stroke:#fff;stroke-width:2;cursor:pointer;animation:pulse 1s infinite alternate}
 .hv:hover{fill:var(--gold)}
@@ -125,7 +162,7 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
   </header>
   <main>
     <section id="boardWrap">
-      <div id="scene"></div><div id="vignette"></div>
+      <div id="scene"></div><div id="vignette"></div><div id="coach"></div><div id="diceLayer"><div id="diceSum"></div></div>
       <div id="banner"></div>
       <div id="toast"></div>
     </section>
@@ -156,7 +193,9 @@ const DEV = {
 const PCOL = ['#e0533d','#3f7fd9','#38a85a','#9a5fd6'];
 const PNAME = ['Bạn','Hải Âu','Rái Cá','Bồ Nông'];
 const S = 60, W = Math.sqrt(3)*S;
-const WIN = 10;
+let WIN = 10;
+let SETUP = (()=>{ try{ return Object.assign({n:4,name:'Bạn',win:10}, JSON.parse(localStorage.getItem('hextide.setup')||'{}')); }catch(e){ return {n:4,name:'Bạn',win:10}; } })();
+const NP = () => G ? G.players.length : SETUP.n;
 
 /* ================== UTILS ================== */
 const $ = s => document.querySelector(s);
@@ -216,7 +255,8 @@ function buildBoard(){
 function newGame(){
   closeModal(); pending=null;
   B = buildBoard();
-  const start = rand(4);
+  const N = DEMO ? 4 : SETUP.n; WIN = DEMO ? 10 : SETUP.win;
+  const start = rand(N);
   G = {
     seed: rand(1e6), start, cur:start, phase:'setup', turn:0,
     bank:{wood:19,brick:19,wool:19,grain:19,ore:19},
@@ -224,22 +264,44 @@ function newGame(){
     robber: B.tiles.find(t=>t.type==='desert').id,
     dice:[3,4], rolling:false, devPlayed:false, busy:false, over:false, winner:null,
     longest:null, army:null, flash:[], log:[], gen:(G?G.gen+1:1),
-    players: PNAME.map((n,i)=>({id:i,name:n,color:PCOL[i],ai:i!==0||DEMO,res:zero(),dev:[],newDev:[],vpCards:0,knights:0,roads:15,settlements:5,cities:4,roadLen:0}))
+    players: PNAME.slice(0,N).map((n,i)=>({id:i,name:(i===0&&!DEMO?(SETUP.name||'Bạn'):n),color:PCOL[i],ai:i!==0||DEMO,res:zero(),dev:[],newDev:[],vpCards:0,knights:0,roads:15,settlements:5,cities:4,roadLen:0}))
   };
   renderStatic(); render();
   log(`<b>Ván mới!</b> ${nm(start)} đi trước.`);
   runSetup(G.gen);
 }
-function confirmNew(){
-  openModal(`<h3>Bắt đầu ván mới?</h3><p>Ván hiện tại sẽ bị bỏ.</p><div class="mact"><button class="ghost" onclick="closeModal()">Hủy</button><button class="pri" onclick="newGame()">Ván mới</button></div>`);
+function confirmNew(){ showSetup(true); }
+function showSetup(inGame){
+  const n=SETUP.n, w=SETUP.win;
+  const pcard=k=>`<button class="pcount ${n===k?'sel':''}" onclick="SETUP.n=${k};showSetup(${!!inGame})">
+      <div class="dots">${PCOL.slice(0,k).map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+      <b>${k} người</b><small>Bạn + ${k-1} AI</small></button>`;
+  const wbtn=k=>`<button class="${w===k?'sel':''}" onclick="SETUP.win=${k};showSetup(${!!inGame})">${k} điểm</button>`;
+  openModal(`<div class="setup">
+    <div class="logo">⛵</div><h3>Hextide · Quần Đảo Thương Hội</h3>
+    <p>Thiết lập ván chơi mới${inGame?' — ván hiện tại sẽ bị bỏ':''}.</p>
+    <label class="lbl">Tên của bạn</label>
+    <input id="pname" maxlength="16" value="${(SETUP.name||'').replace(/"/g,'&quot;')}" oninput="SETUP.name=this.value.trim()||'Bạn'">
+    <label class="lbl">Số người chơi</label>
+    <div class="pcounts">${[2,3,4].map(pcard).join('')}</div>
+    <label class="lbl">Điểm để thắng</label>
+    <div class="wins">${[8,10,12].map(wbtn).join('')}</div>
+    <label class="tutsw"><input type="checkbox" ${TUT.on?'checked':''} onchange="TUT.on=this.checked;if(this.checked)TUT.seen.clear();tutSave()"> <span><b>Hướng dẫn cho người mới</b><br><small>Hiện mẹo từng bước trong lúc chơi</small></span></label>
+    <div class="mact"><button class="ghost" onclick="showRules('setup')">📖 Luật chơi</button>${inGame?'<button class="ghost" onclick="closeModal()">Hủy</button>':''}<button class="pri" onclick="startFromSetup()">⛵ Bắt đầu</button></div>
+  </div>`);
+}
+function startFromSetup(){
+  const i=document.getElementById('pname'); if(i) SETUP.name=i.value.trim()||'Bạn';
+  try{ localStorage.setItem('hextide.setup',JSON.stringify(SETUP)); }catch(e){}
+  newGame();
 }
 const alive = gen => G && G.gen===gen && !G.over;
 
 async function runSetup(gen){
-  const order=[0,1,2,3,3,2,1,0].map(i=>(i+G.start)%4);
-  for(let k=0;k<8;k++){
+  const N=NP(), order=[...Array(N).keys(), ...[...Array(N).keys()].reverse()].map(i=>(i+G.start)%N);
+  for(let k=0;k<order.length;k++){
     if(!alive(gen)) return;
-    const p=G.players[order[k]], second=k>=4;
+    const p=G.players[order[k]], second=k>=N;
     G.cur=p.id; render();
     let v,e;
     if(p.ai){
@@ -389,15 +451,20 @@ async function startTurn(){
 }
 function endTurn(){
   if(G.over) return;
-  G.cur=(G.cur+1)%4; G.phase='roll'; render();
+  G.cur=(G.cur+1)%NP(); G.phase='roll'; render();
   setTimeout(startTurn,30);
 }
 async function doRoll(){
   const gen=G.gen;
   G.busy=true; G.rolling=true; render();
-  for(let i=0;i<8;i++){ G.dice=[1+rand(6),1+rand(6)]; renderSide(); await sleep(60); }
+  const a=1+rand(6), b=1+rand(6);
+  if(window.Dice3D && SPEED>=0.2){
+    const spin=setInterval(()=>{ G.dice=[1+rand(6),1+rand(6)]; renderSide(); },70);
+    await window.Dice3D.roll(a,b,PCOL[G.cur],SPEED);
+    clearInterval(spin);
+  } else for(let i=0;i<8;i++){ G.dice=[1+rand(6),1+rand(6)]; renderSide(); await sleep(60); }
   G.rolling=false;
-  const a=1+rand(6), b=1+rand(6); G.dice=[a,b];
+  G.dice=[a,b];
   const s=a+b;
   log(`🎲 ${nm(G.cur)} gieo được <b>${s}</b>`);
   render();
@@ -748,7 +815,7 @@ function tAccept(id){
 }
 function showRules(first){
   openModal(`<h3>📖 Luật chơi Hextide</h3><div class="rules">
-  <p style="color:#d6e1ea">Bạn và 3 thương nhân AI cùng khai phá một quần đảo lục giác. <b>Người đầu tiên đạt ${WIN} điểm</b> trong lượt của mình sẽ thắng.</p>
+  <p style="color:#d6e1ea">Bạn và ${NP()-1} thương nhân AI cùng khai phá một quần đảo lục giác. <b>Người đầu tiên đạt ${WIN} điểm</b> trong lượt của mình sẽ thắng.</p>
   <h4>Khởi đầu</h4><ul><li>Mỗi người đặt 2 Làng + 2 Đường (thứ tự 1→4 rồi 4→1). Làng thứ hai cho ngay tài nguyên từ các ô xung quanh.</li><li>Làng phải cách mọi Làng/Thành khác ít nhất 2 cạnh.</li></ul>
   <h4>Mỗi lượt</h4><ul><li><b>Gieo 2 xúc xắc</b>: mọi ô có số trùng tổng sẽ sản xuất — mỗi Làng kề ô nhận 1, Thành phố nhận 2 tài nguyên.</li>
   <li><b>Số 7</b>: ai có hơn 7 lá phải bỏ một nửa; người gieo dời <b>Toán cướp</b> tới ô khác (ô đó ngừng sản xuất) và cướp 1 lá của người có công trình cạnh ô.</li>
@@ -756,7 +823,7 @@ function showRules(first){
   <li><b>Xây dựng</b>: 🛤️ Đường = 🌲🧱 · 🏠 Làng = 🌲🧱🐑🌾 (1 điểm) · 🏰 Thành phố = 🌾2 ⛏️3 (2 điểm) · 📜 Thẻ Kế sách = 🐑🌾⛏️</li></ul>
   <h4>Thẻ Kế sách</h4><ul><li>🛡️ Vệ binh (14) · 🛤️ Mở đường (2) · 🎁 Mùa bội thu (2) · 💰 Độc quyền (2) · 🏛️ Kỳ quan +1 điểm (5).</li><li>Mỗi lượt dùng tối đa 1 thẻ, không dùng thẻ vừa mua trong lượt đó.</li></ul>
   <h4>Danh hiệu (+2 điểm)</h4><ul><li><b>Thương lộ dài nhất</b>: chuỗi đường liên tục ≥ 5 đoạn dài nhất (bị cắt bởi làng đối thủ).</li><li><b>Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.</li></ul>
-  </div><div class="mact">${first?'<button class="pri" onclick="newGame()">⛵ Bắt đầu chơi</button>':'<button class="pri" onclick="closeModal()">Đã hiểu</button>'}</div>`);
+  </div><div class="mact">${first?'<button class="pri" onclick="showSetup(G&&!G.over&&G.phase!==\'setup\'?true:false)">← Quay lại</button>':'<button class="pri" onclick="closeModal()">Đã hiểu</button>'}</div>`);
 }
 
 /* ================== RENDER ================== */
@@ -764,7 +831,7 @@ function renderStatic(){ window.Board3D.build(B,G); }
 function render(){
   if(!G) return;
   if(window.Board3D) window.Board3D.update(G,pending);
-  renderBanner(); renderSide();
+  renderBanner(); renderSide(); tutTick();
 }
 function renderBanner(){
   let h='';
@@ -817,8 +884,58 @@ function renderSide(){
 }
 
 /* ================== BOOT ================== */
-window.bootGame=()=>{ if(DEMO) newGame(); else showRules(true); };
+
+/* ================== TUTORIAL (mẹo theo tình huống) ================== */
+const TUT = (()=>{ let seen=[]; try{ seen=JSON.parse(localStorage.getItem('hextide.tut.seen')||'[]'); }catch(e){}
+  let on = true; try{ const v=localStorage.getItem('hextide.tut.on'); if(v!==null) on = v==='1'; }catch(e){}
+  return {on, seen:new Set(seen), cur:null}; })();
+function tutSave(){ try{ localStorage.setItem('hextide.tut.seen',JSON.stringify([...TUT.seen])); localStorage.setItem('hextide.tut.on',TUT.on?'1':'0'); }catch(e){} }
+const humanMain = () => G.cur===0 && G.phase==='main' && !G.busy && !pending;
+const TIPS = [
+  {id:'welcome', icon:'🏝️', title:'Chào mừng tới Hextide!', when:()=>G.phase==='setup',
+   body:()=>`Mục tiêu: đạt <b>${WIN} điểm</b> trước các AI. 🏠 Làng = 1 điểm, 🏰 Thành phố = 2 điểm.<br>Mỗi loại ô đất cho một tài nguyên: 🌲 Rừng → Gỗ · 🧱 Đồi → Đất sét · 🐑 Đồng cỏ → Len · 🌾 Ruộng → Lúa · ⛏️ Núi đá → Quặng. Hoang mạc không cho gì.<br><span class="mute">Kéo chuột để xoay bàn cờ, lăn chuột để phóng to.</span>`},
+  {id:'settle', icon:'🏠', title:'Đặt Làng đầu tiên', when:()=>pending&&pending.kind==='vertex'&&G.phase==='setup'&&G.cur===0,
+   body:()=>`Các <b>vòng sáng vàng</b> là chỗ đặt được (góc giữa các ô).<br>Mẹo: chọn góc chạm 3 ô có số <b style="color:#ff8a6a">6, 8</b>, 5, 9 — <b>càng nhiều chấm</b> dưới con số thì ô đó càng hay ra. Nên lấy nhiều loại tài nguyên khác nhau.`},
+  {id:'road', icon:'🛤️', title:'Đặt Đường', when:()=>pending&&pending.kind==='edge'&&G.phase==='setup'&&G.cur===0,
+   body:()=>`Đường đi dọc cạnh ô, nối ra từ làng của bạn. Muốn xây làng mới phải có đường dẫn tới, và làng phải cách mọi làng khác <b>ít nhất 2 cạnh</b>.`},
+  {id:'ai', icon:'🤖', title:'Lượt của AI', when:()=>G.phase!=='setup'&&G.cur!==0,
+   body:()=>`Đối thủ đang đi. Xem bảng <b>Người chơi</b> và <b>Nhật ký</b> để biết họ làm gì. Khi AI gieo trúng số ô cạnh làng của bạn, <b>bạn vẫn nhận tài nguyên</b>.`},
+  {id:'roll', icon:'🎲', title:'Gieo xúc xắc', target:'[data-a=roll]', when:()=>G.cur===0&&G.phase==='roll'&&!G.busy&&!pending,
+   body:()=>`Mỗi lượt bắt đầu bằng gieo 2 xúc xắc. Mọi ô có số bằng <b>tổng điểm</b> sẽ sản xuất: mỗi Làng cạnh ô nhận 1 lá, Thành phố nhận 2.`},
+  {id:'build', icon:'🔨', title:'Xây dựng & kết thúc lượt', target:'.acts', when:()=>humanMain(),
+   body:()=>`Nút sáng lên khi bạn <b>đủ tài nguyên</b>; chi phí ghi ngay dưới mỗi nút:<br>🛤️ Đường 🌲🧱 · 🏠 Làng 🌲🧱🐑🌾 · 🏰 Thành phố 🌾🌾⛏️⛏️⛏️ · 📜 Thẻ Kế sách 🐑🌾⛏️<br>Xong việc thì bấm <b>⏭️ Kết thúc lượt</b>.`},
+  {id:'hand', icon:'🂠', title:'Tài nguyên của bạn', target:'.hand', when:()=>humanMain()&&sum(me().res)>0,
+   body:()=>`Đây là các lá bài bạn đang giữ. Cẩn thận: khi có người gieo ra <b>7</b>, ai giữ <b>hơn 7 lá</b> phải bỏ một nửa!`},
+  {id:'robber', icon:'☠️', title:'Toán cướp', when:()=>pending&&pending.kind==='tile'&&G.cur===0,
+   body:()=>`Bấm vào một ô để dời Toán cướp tới đó: ô đó <b>ngừng sản xuất</b>, và bạn được <b>cướp 1 lá</b> của người có nhà cạnh ô. Hãy nhắm vào ô số đẹp của người đang dẫn đầu.`},
+  {id:'trade', icon:'🤝', title:'Thiếu tài nguyên? Giao thương!', target:'[data-a=bank],[data-a=trade]', when:()=>humanMain()&&G.turn>=6,
+   body:()=>`<b>🏦 Đổi với kho</b>: 4 lá cùng loại → 1 lá bất kỳ. Có làng ở cảng ⚓ thì chỉ cần 3:1, cảng chuyên chỉ cần 2:1.<br><b>🤝 Giao thương</b>: đề nghị đổi bài với AI — họ đồng ý nếu có lợi cho họ.`},
+  {id:'dev', icon:'📜', title:'Thẻ Kế sách', target:'.devl', when:()=>G.cur===0&&(me().dev.length||me().newDev.length||me().vpCards)&&!pending,
+   body:()=>`🛡️ Vệ binh: dời Toán cướp · 🛤️ Mở đường: 2 đường miễn phí · 🎁 Mùa bội thu: lấy 2 lá · 💰 Độc quyền: thu hết 1 loại tài nguyên · 🏛️ Kỳ quan: +1 điểm bí mật.<br>Mỗi lượt dùng tối đa 1 thẻ, và không dùng được thẻ vừa mua.`},
+  {id:'city', icon:'🏰', title:'Lên Thành phố', target:'[data-a=city]', when:()=>humanMain()&&(canAfford(me(),COST.city)||G.turn>=14),
+   body:()=>`Nâng Làng thành <b>Thành phố</b>: +1 điểm và <b>gấp đôi</b> tài nguyên từ các ô quanh nó. Hãy tích Quặng ⛏️ và Lúa 🌾!`},
+  {id:'awards', icon:'🏆', title:'Danh hiệu +2 điểm', when:()=>G.longest!==null||G.army!==null,
+   body:()=>`<b>🛤️ Thương lộ dài nhất</b>: chuỗi đường liền ≥ 5 đoạn dài nhất bàn.<br><b>🛡️ Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.<br>Mỗi danh hiệu +2 điểm — và có thể bị giành lại!`},
+];
+function tutTick(){
+  const box=$('#coach');
+  if(!G || DEMO || !TUT.on || G.over){ box.classList.remove('show'); TUT.cur=null; return; }
+  if(!TUT.cur){ TUT.cur = TIPS.find(t=>!TUT.seen.has(t.id) && t.when()) || null; if(TUT.cur) drawTip(); }
+  if(!TUT.cur){ box.classList.remove('show'); return; }
+  if(TUT.cur.target) document.querySelectorAll(TUT.cur.target).forEach(el=>el.classList.add('coach-hl'));
+}
+function drawTip(){
+  const t=TUT.cur, i=TIPS.indexOf(t)+1, box=$('#coach');
+  box.innerHTML=`<div class="ch"><span class="ci">${t.icon}</span><b>${t.title}</b><span class="cn">Mẹo ${i}/${TIPS.length}</span></div>
+    <div class="cb">${t.body()}</div>
+    <div class="cf"><button class="ghost" onclick="tutOff()">Tắt hướng dẫn</button><button class="pri" onclick="tutNext()">Đã hiểu ✓</button></div>`;
+  box.classList.add('show');
+}
+function tutNext(){ if(TUT.cur) TUT.seen.add(TUT.cur.id); TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); }
+function tutOff(){ TUT.on=false; TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
+window.bootGame=()=>{ if(DEMO) newGame(); else showSetup(false); };
 </script>
+<script type="module" src="/src/dice3d.js"></script>
 <script type="module" src="/src/board3d.js">
 </script>
 </body>

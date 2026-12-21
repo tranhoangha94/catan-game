@@ -128,8 +128,10 @@ def height_fn(kind, seed):
             v = 0
             for px, py, ph, _ in peaks:
                 d2 = (x - px) ** 2 + (y - py) ** 2
-                v = max(v, ph * math.exp(-d2 / .045) * (1 + .25 * n(x, y, 6)))
-            v += .04 * (n(x, y, 4) + .5)
+                v = max(v, ph * math.exp(-d2 / .032) * (1 + .3 * (1 - abs(n(x, y, 7)))))
+            v += .05 * (1 - abs(n(x, y, 5)))            # ridged rubble
+            t = math.floor(v * 14) / 14                    # rock ledges / strata
+            v = t + (v - t) * .35
             return v * e * smooth(.28, .44, r)
     else:  # desert
         def h(x, y):
@@ -138,10 +140,10 @@ def height_fn(kind, seed):
     return h
 
 GROUND = {
-    'wood': ['#3b6d2f', '#2f5c27', '#4c7d36'], 'brick': ['#d4864f', '#c77845', '#e09a65'], 'wool': ['#8ec153', '#7db246', '#9fd063'],
-    'grain': ['#dcb045', '#c99a35', '#e6c25c'], 'ore': ['#7d8290', '#6b707c', '#9095a0'], 'desert': ['#e6cb8c', '#d9b979', '#efd9a2'],
+    'wood': ['#5e9c45', '#4f8f3c', '#72b154'], 'brick': ['#d4864f', '#c77845', '#e09a65'], 'wool': ['#8ec153', '#7db246', '#9fd063'],
+    'grain': ['#dcb045', '#c99a35', '#e6c25c'], 'ore': ['#a39c92', '#958e84', '#b5aea3'], 'desert': ['#e6cb8c', '#d9b979', '#efd9a2'],
 }
-SIDE = {'wood': '#5a4128', 'brick': '#7a4325', 'wool': '#5c6e32', 'grain': '#7a5d28', 'ore': '#53565e', 'desert': '#9a8050'}
+SIDE = {'wood': '#6a5034', 'brick': '#7a4325', 'wool': '#5c6e32', 'grain': '#7a5d28', 'ore': '#625c55', 'desert': '#9a8050'}
 
 def ground_color(kind, x, y, z, rnd, seed):
     pal = [lin(c) for c in GROUND[kind]]
@@ -151,8 +153,10 @@ def ground_color(kind, x, y, z, rnd, seed):
         cell = (math.floor(x * 2.3 + .5 * math.floor(y * 2.3)) + math.floor(y * 2.3) * 3) % 3
         c = [lin('#e3bb52'), lin('#c9a23a'), lin('#a9b14a')][int(cell)]
     if kind == 'ore':
-        c = mix(c, lin('#6a8a45'), smooth(.06, .0, z) * .35)       # grassy foothills
-        c = mix(c, lin('#f2f4f8'), smooth(.40, .50, z))            # snow line
+        band = math.floor(z * 14) % 3                               # stratified rock bands
+        c = mix(c, [lin('#857e75'), lin('#aaa398'), lin('#9a9388')][band], .5)
+        c = mix(c, lin('#b3aa8c'), smooth(.05, .0, z) * .45)        # dusty scrub at the base
+        c = mix(c, lin('#eef0f2'), smooth(.66, .74, z))            # only the tallest tip
     if kind == 'brick': c = mix(mix(c, lin('#a85a33'), smooth(.02, .0, z) * .5), lin('#e8a370'), smooth(.08, .2, z) * .7)
     if kind == 'wool': c = mix(c, lin('#a8d46c'), smooth(.03, .06, z) * .5)
     if math.hypot(x, y) < .42 and kind not in ('grain',): c = mix(c, pal[0], .35)
@@ -174,13 +178,13 @@ def C(h): return lin(h)
 
 def pine(A, rnd, x, y, z, s):
     A.cone(C('#5b3a1f'), (x, y, z), .028 * s, .02 * s, .1 * s, 6)
-    g = C(rnd.choice(['#1f4d26', '#2a6131', '#346f36']))
+    g = C(rnd.choice(['#2f7d3a', '#3a8d40', '#48a04a']))
     for i, (rr, hh, zz) in enumerate([(.17, .22, .07), (.13, .19, .17), (.085, .16, .27)]):
         A.cone(tuple(v * (1 + i * .12) for v in g), (x, y, z + zz * s), rr * s, 0.0, hh * s, 8, rot=rnd.random() * 6, jit=.02 * s, rnd=rnd)
 
 def broadleaf(A, rnd, x, y, z, s):
     A.cone(C('#5b3a1f'), (x, y, z), .03 * s, .022 * s, .14 * s, 6)
-    g = C(rnd.choice(['#4f8a35', '#5f9a3c', '#6aa443']))
+    g = C(rnd.choice(['#6aa83f', '#7bb848', '#8cc552']))
     A.ico(g, Vector((x, y, z + .2 * s)), .12 * s, 1, rnd=rnd, jit=.03 * s)
     A.ico(tuple(v * 1.1 for v in g), Vector((x + .05 * s, y - .03 * s, z + .26 * s)), .08 * s, 1, rnd=rnd, jit=.02 * s)
 
@@ -322,8 +326,14 @@ def build_tile(kind, seed=1, at=(0, 0)):
         for (x, y) in [q for q in scatter(rnd, 14, .3, .92, .08, [(mx, my)]) if h(*q) < .25]: rock(P, rnd, x, y, gz(x, y), .7 + rnd.random() * .6, rnd.choice(['#6b707c', '#80858f']))
         for (x, y) in scatter(rnd, 7, .3, .9, .09, [(mx, my)]):
             if h(x, y) < .2: G.cone(C('#9fd7ff'), (x, y, gz(x, y)), .02, 0, .07, 5, tilt=(rnd.random() * .5, rnd.random() * .5))
-        for (x, y) in scatter(rnd, 8, .3, .9, .12, [(mx, my)]):
-            if h(x, y) < .08: pine(P, rnd, x, y, gz(x, y), .55)
+        for (x, y) in scatter(rnd, 10, .32, .88, .1, [(mx, my)]):
+            if h(x, y) > .06:
+                s2 = .6 + rnd.random() * .7
+                P.cone(C(rnd.choice(['#7a746c', '#8d877f', '#6a645d'])), (x, y, gz(x, y) - .02), .06 * s2, .0, .2 * s2, 5, rot=rnd.random() * 6, jit=.03 * s2, rnd=rnd)
+        for (x, y) in scatter(rnd, 9, .3, .9, .08, [(mx, my)]):
+            if h(x, y) < .08: rock(P, rnd, x, y, gz(x, y), 1.1 + rnd.random() * .6, rnd.choice(['#8d877f', '#a19a90']))
+        for (x, y) in scatter(rnd, 6, .3, .9, .08, [(mx, my)]):
+            if h(x, y) < .05: P.ico(C('#7d7a45'), Vector((x, y, gz(x, y) + .015)), .025, 1, jit=.015, rnd=rnd)
     elif kind == 'desert':
         cacti = scatter(rnd, 5, .4, .85, .18)
         for (x, y) in cacti:
