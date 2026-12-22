@@ -121,6 +121,11 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 #diceSum.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #diceSum.seven{color:#ff8a6a}
 @media (max-width:860px){ #diceLayer{right:0;bottom:44vh} }
+.devrules{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.devrules>div{display:flex;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.devrules i{font-style:normal;font-size:22px;line-height:1.3}
+.devrules small{color:var(--mute)}
+.devrules em{font-style:normal;color:var(--gold)}
 /* tutorial coach */
 #coach{position:absolute;z-index:7;left:16px;bottom:16px;width:min(380px,calc(100% - 32px));background:rgba(18,32,48,.94);border:1px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;font-size:14px;line-height:1.5}
 #coach.show{display:block;animation:coachIn .35s ease-out}
@@ -134,6 +139,13 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 #coach .mynum{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px}
 #coach .mynum span{padding:1px 8px;border-radius:8px;background:rgba(255,255,255,.08);font-size:13px}
 #coach .mynum .hit{background:var(--gold);color:#22180a}
+#coach .hc{color:#5df08a}
+#coach .hints{display:flex;flex-direction:column;gap:5px;margin:8px 0}
+#coach .hints button{display:flex;align-items:center;gap:10px;width:100%;padding:5px 10px;font-size:14px;text-align:left;background:rgba(93,240,138,.1);border:1px solid rgba(93,240,138,.35);border-radius:9px;color:inherit}
+#coach .hints button:hover{background:rgba(93,240,138,.22)}
+#coach .hints i{font-style:normal;font-weight:700;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#5df08a;color:#0c2a17;font-size:12px}
+#coach .hints span{flex:1}
+#coach .hints em{font-style:normal;font-weight:700;color:#5df08a}
 #coach .cf{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 #coach .cf button{padding:6px 12px;font-size:13px}
 .coach-hl{outline:3px solid var(--gold)!important;outline-offset:3px;border-radius:10px;animation:hl 1s ease-in-out infinite alternate}
@@ -829,8 +841,17 @@ function showRules(first){
   <li><b>Số 7</b>: ai có hơn 7 lá phải bỏ một nửa; người gieo dời <b>Toán cướp</b> tới ô khác (ô đó ngừng sản xuất) và cướp 1 lá của người có công trình cạnh ô.</li>
   <li><b>Giao thương</b>: với người chơi khác, hoặc với kho theo tỉ lệ 4:1 (cảng 3:1, cảng chuyên 2:1).</li>
   <li><b>Xây dựng</b>: 🛤️ Đường = 🌲🧱 · 🏠 Làng = 🌲🧱🐑🌾 (1 điểm) · 🏰 Thành phố = 🌾2 ⛏️3 (2 điểm) · 📜 Thẻ Kế sách = 🐑🌾⛏️</li></ul>
-  <h4>Thẻ Kế sách</h4><ul><li>🛡️ Vệ binh (14) · 🛤️ Mở đường (2) · 🎁 Mùa bội thu (2) · 💰 Độc quyền (2) · 🏛️ Kỳ quan +1 điểm (5).</li><li>Mỗi lượt dùng tối đa 1 thẻ, không dùng thẻ vừa mua trong lượt đó.</li></ul>
-  <h4>Danh hiệu (+2 điểm)</h4><ul><li><b>Thương lộ dài nhất</b>: chuỗi đường liên tục ≥ 5 đoạn dài nhất (bị cắt bởi làng đối thủ).</li><li><b>Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.</li></ul>
+  <h4>Thẻ Kế sách</h4>
+  <p>Mua bằng 🐑🌾⛏️, rút ngẫu nhiên từ chồng 25 thẻ. Bấm vào thẻ ở bảng bên phải để dùng.</p>
+  <div class="devrules">
+    <div><i>🛡️</i><span><b>Vệ binh</b> <small>14 thẻ</small><br>Dời Toán cướp sang ô khác và cướp 1 lá của một người có nhà cạnh ô đó.<br><em>Nên dùng khi Toán cướp đang chặn ô của bạn, hoặc để chặn người dẫn đầu.</em></span></div>
+    <div><i>🛤️</i><span><b>Mở đường</b> <small>2 thẻ</small><br>Xây miễn phí 2 đường: bấm lần lượt 2 cạnh sáng, nối với đường hoặc nhà của bạn. Bấm Hủy giữa chừng thì mất phần chưa đặt.<br><em>Nên dùng để tới nhanh một chỗ đẹp, hoặc giành Thương lộ dài nhất.</em></span></div>
+    <div><i>🎁</i><span><b>Mùa bội thu</b> <small>2 thẻ</small><br>Lấy 2 lá tài nguyên bất kỳ từ kho, cùng loại hay khác loại đều được.<br><em>Nên dùng khi chỉ thiếu 1–2 lá để xây.</em></span></div>
+    <div><i>💰</i><span><b>Độc quyền</b> <small>2 thẻ</small><br>Chọn 1 loại tài nguyên, mọi người phải đưa bạn hết các lá loại đó.<br><em>Nên dùng khi đối thủ vừa nhận nhiều một loại.</em></span></div>
+    <div><i>🏛️</i><span><b>Kỳ quan</b> <small>5 thẻ</small><br>+1 điểm bí mật, tự tính ngay khi rút, không cần bấm dùng.</span></div>
+  </div>
+  <ul><li><b>Khi nào được dùng:</b> trong lượt của bạn, trước hoặc sau khi gieo xúc xắc.</li><li>Mỗi lượt dùng tối đa 1 thẻ. Thẻ vừa mua phải đợi tới lượt sau.</li></ul>
+  <h4>Danh hiệu (+2 điểm)</h4><ul><li><b>Thương lộ dài nhất</b>: chuỗi đường liên tục ≥ 5 đoạn dài nhất (không bị cắt bởi đối thủ). Nếu đối thủ xây Làng ở giữa chuỗi sẽ cắt nó làm hai chuỗi, chỉ tính phần dài hơn.</li><li><b>Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.</li></ul>
   </div><div class="mact">${first?'<button class="pri" onclick="showSetup(G&&!G.over&&G.phase!==\'setup\'?true:false)">← Quay lại</button>':'<button class="pri" onclick="closeModal()">Đã hiểu</button>'}</div>`);
 }
 
@@ -838,6 +859,7 @@ function showRules(first){
 function renderStatic(){ window.Board3D.build(B,G); }
 function render(){
   if(!G) return;
+  if(pending) pending.hints=settleHints();
   if(window.Board3D) window.Board3D.update(G,pending);
   renderBanner(); renderSide(); tutTick();
 }
@@ -902,8 +924,8 @@ const humanMain = () => G.cur===0 && G.phase==='main' && !G.busy && !pending;
 const TIPS = [
   {id:'welcome', icon:'🏝️', title:'Chào mừng tới Hextide!', when:()=>G.phase==='setup',
    body:()=>`Mục tiêu: đạt <b>${WIN} điểm</b> trước các AI. 🏠 Làng = 1 điểm, 🏰 Thành phố = 2 điểm.<br>Mỗi loại ô đất cho một tài nguyên: 🌲 Rừng → Gỗ · 🧱 Đồi → Đất sét · 🐑 Đồng cỏ → Len · 🌾 Ruộng → Lúa · ⛏️ Núi đá → Quặng. Hoang mạc không cho gì.<br><span class="mute">Kéo chuột để xoay bàn cờ, lăn chuột để phóng to.</span>`},
-  {id:'settle', icon:'🏠', title:'Đặt Làng đầu tiên', when:()=>pending&&pending.kind==='vertex'&&G.phase==='setup'&&G.cur===0,
-   body:()=>`Các <b>vòng sáng vàng</b> là chỗ đặt được (góc giữa các ô).<br>Mẹo: chọn góc chạm 3 ô có số <b style="color:#ff8a6a">6, 8</b>, 5, 9 — <b>càng nhiều chấm</b> dưới con số thì ô đó càng hay ra. Nên lấy nhiều loại tài nguyên khác nhau.`},
+  {id:'settle', icon:'🏠', title:'Chọn chỗ đặt Làng', live:true, when:()=>isSettlePick()&&!pending.ack,
+   body:()=>settleBody()},
   {id:'road', icon:'🛤️', title:'Đặt Đường', when:()=>pending&&pending.kind==='edge'&&G.phase==='setup'&&G.cur===0,
    body:()=>`Đường đi dọc cạnh ô, nối ra từ làng của bạn. Muốn xây làng mới phải có đường dẫn tới, và làng phải cách mọi làng khác <b>ít nhất 2 cạnh</b>.`},
   {id:'ai', icon:'🤖', title:'Lượt của AI', when:()=>G.phase!=='setup'&&G.cur!==0,
@@ -928,6 +950,26 @@ const TIPS = [
   {id:'awards', icon:'🏆', title:'Danh hiệu +2 điểm', when:()=>G.longest!==null||G.army!==null,
    body:()=>`<b>🛤️ Thương lộ dài nhất</b>: chuỗi đường liền ≥ 5 đoạn dài nhất bàn.<br><b>🛡️ Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.<br>Mỗi danh hiệu +2 điểm — và có thể bị giành lại!`},
 ];
+// Gợi ý đặt Làng lúc đầu: xếp theo xác suất một lần gieo ra số có lợi cho bạn
+const isSettlePick = () => !!(pending&&pending.kind==='vertex'&&G.phase==='setup'&&G.cur===0);
+const myNumSet = () => new Set(B.V.filter(v=>v.b&&v.b.p===0).flatMap(v=>v.tiles.map(t=>B.tiles[t].num)).filter(Boolean));
+const chanceOf = nums => [...nums].reduce((a,n)=>a+PIPS(n),0)/36; // số trùng nhau chỉ tính 1 lần
+function settleHints(){
+  if(!TUT.on || DEMO || !isSettlePick()) return null;
+  if(pending.hints) return pending.hints;
+  const mine=myNumSet(), have=new Set(B.V.filter(v=>v.b&&v.b.p===0).flatMap(v=>v.tiles.map(t=>B.tiles[t].type)));
+  return [...pending.valid].map(id=>{
+    const ts=B.V[id].tiles.map(t=>B.tiles[t]).filter(t=>t.num), nums=ts.map(t=>t.num);
+    return {id, ts, all:chanceOf(new Set([...mine,...nums])), pips:nums.reduce((a,n)=>a+PIPS(n),0), kinds:new Set([...have,...ts.map(t=>t.type)]).size};
+  }).sort((a,b)=>b.all-a.all||b.pips-a.pips||b.kinds-a.kinds||a.id-b.id).slice(0,3)
+    .map((h,i)=>({...h,rank:i+1,pct:Math.round(h.all*100)}));
+}
+function settleBody(){
+  const hs=settleHints()||[], mine=myNumSet(), second=mine.size>0;
+  return `${second?`Làng đầu cho bạn <b>${Math.round(chanceOf(mine)*100)}%</b> cơ hội nhận bài mỗi lần gieo. Làng thứ hai nên có <b>số khác</b> để tăng cơ hội.`:'Nên đặt Làng ở góc chạm các số <b>dễ gieo ra nhất</b>.'} Ba chỗ tốt nhất đang có <b class="hc">vòng xanh</b> trên bàn cờ:
+    <div class="hints">${hs.map(h=>`<button onclick="onBoardPick('vertex',${h.id})"><i>${h.rank}</i><span>${h.ts.map(t=>`${RI[t.type].i}<b>${t.num}</b>`).join(' ')}</span><em>${second?'tổng ':''}${h.pct}%</em></button>`).join('')}</div>
+    <small class="mute">% = cơ hội ${second?'ít nhất một trong hai Làng':'Làng này'} nhận bài ở mỗi lần gieo. Số dễ ra: 6 và 8 (14%), 5 và 9 (11%), 4 và 10 (8%), 3 và 11 (6%), 2 và 12 (3%). Bấm vào gợi ý để đặt luôn, hoặc tự chọn vòng vàng khác.</small>`;
+}
 // "Số của bạn": con số nào cho tài nguyên gì
 function myNumbers(){
   const by={};
@@ -976,6 +1018,9 @@ function tutTick(){
     if(TUT.shown!==L){ TUT.shown=L; drawRoll(); }
     return;
   }
+  // gợi ý đặt Làng hiện ở mỗi lần chọn và tự đóng khi đặt xong
+  if(TUT.cur&&TUT.cur.live&&!TUT.cur.when()) TUT.cur=null;
+  if(TUT.cur&&TUT.cur.id==='road'&&isSettlePick()){ TUT.seen.add('road'); tutSave(); TUT.cur=null; }
   if(!TUT.cur){ TUT.cur = TIPS.find(t=>!TUT.seen.has(t.id) && t.when()) || null; if(TUT.cur){ TUT.shown=null; drawTip(); } }
   if(!TUT.cur && L){ if(TUT.shown!==L){ TUT.shown=L; drawRoll(); } return; }
   if(!TUT.cur){ TUT.shown=null; box.classList.remove('show'); return; }
@@ -988,8 +1033,8 @@ function drawTip(){
     <div class="cf"><button class="ghost" onclick="tutOff()">Tắt hướng dẫn</button><button class="pri" onclick="tutNext()">Đã hiểu ✓</button></div>`;
   box.classList.add('show');
 }
-function tutNext(){ if(TUT.cur) TUT.seen.add(TUT.cur.id); TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); }
-function tutOff(){ TUT.on=false; TUT.cur=null; TUT.shown=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
+function tutNext(){ if(TUT.cur){ if(TUT.cur.live){ if(pending) pending.ack=true; } else TUT.seen.add(TUT.cur.id); } TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); }
+function tutOff(){ TUT.on=false; TUT.cur=null; TUT.shown=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); render(); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
 window.bootGame=()=>{ if(DEMO) newGame(); else showSetup(false); };
 </script>
 <script type="module" src="/src/dice3d.js"></script>

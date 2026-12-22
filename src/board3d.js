@@ -575,7 +575,7 @@ function update(G, pending) {
     tween(450, k => { g.position.y = TOP + .9 * (1 - ease.outCubic(k)); const s = 1.15 * (1 + Math.sin(Math.PI * k) * .15); g.scale.setScalar(s); });
   });
   // markers
-  const key = pending ? pending.kind + ':' + [...pending.valid].sort((a, b) => a - b).join(',') : '';
+  const key = pending ? pending.kind + ':' + [...pending.valid].sort((a, b) => a - b).join(',') + (pending.hints ? '|' + pending.hints.map(h => h.id).join(',') : '') : '';
   if (key !== pendingKey) { pendingKey = key; rebuildMarkers(pending); }
 }
 
@@ -583,14 +583,34 @@ const markerMat = () => new THREE.MeshBasicMaterial({ color: '#ffd45a', transpar
 const ringGeo = new THREE.TorusGeometry(.12, .022, 8, 28).rotateX(Math.PI / 2);
 const dotGeo = new THREE.SphereGeometry(.05, 12, 8);
 const tileRingGeo = hexRing(.93, .8);
+const hintTexes = new Map();
+function hintTex(rank, pct) {
+  const key = rank + ':' + pct; if (hintTexes.has(key)) return hintTexes.get(key);
+  const t = canvasTex(256, x => {
+    x.fillStyle = 'rgba(12,42,23,.94)'; x.strokeStyle = '#5df08a'; x.lineWidth = 8;
+    x.beginPath(); x.roundRect(10, 74, 236, 108, 54); x.fill(); x.stroke();
+    x.fillStyle = '#5df08a'; x.beginPath(); x.arc(66, 128, 38, 0, 7); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#0c2a17'; x.font = 'bold 56px sans-serif'; x.fillText(rank, 66, 131);
+    x.fillStyle = '#ffffff'; x.font = 'bold 58px sans-serif'; x.fillText(pct + '%', 168, 131);
+  });
+  hintTexes.set(key, t); return t;
+}
 function rebuildMarkers(pending) {
   disposeGroup(markerGroup); markerGroup = new THREE.Group(); scene.add(markerGroup);
   hitList = []; hovered = null; renderer.domElement.style.cursor = '';
   if (!pending) return;
   if (pending.kind === 'vertex') pending.valid.forEach(id => {
     const p = wpos(B.V[id]), g = new THREE.Group(); g.position.set(p.x, TOP + .06, p.z);
-    const mat = markerMat(); const r1 = new THREE.Mesh(ringGeo, mat), d1 = new THREE.Mesh(dotGeo, mat); r1.renderOrder = d1.renderOrder = 20; g.add(r1, d1);
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(.19, 10, 8), hitMat); hit.userData = { k: 'vertex', id, marker: g, mat }; g.add(hit);
+    const hint = pending.hints && pending.hints.find(h => h.id === id);
+    const mat = markerMat(); if (hint) { mat.color.set('#5df08a'); mat.opacity = 1; } else if (pending.hints) mat.opacity = .5;
+    const r1 = new THREE.Mesh(ringGeo, mat), d1 = new THREE.Mesh(dotGeo, mat); r1.renderOrder = d1.renderOrder = 20; g.add(r1, d1);
+    if (hint) {
+      r1.scale.setScalar(1.5);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: hintTex(hint.rank, hint.pct), depthTest: false, depthWrite: false, transparent: true }));
+      sp.position.y = .42; sp.scale.set(.62, .62, 1); sp.renderOrder = 22; g.add(sp);
+    }
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(.19, 10, 8), hitMat); hit.userData = { k: 'vertex', id, marker: g, mat, base: hint ? '#5df08a' : '#ffd45a' }; g.add(hit);
     g.userData.pulse = true; markerGroup.add(g); hitList.push(hit);
   });
   if (pending.kind === 'edge') pending.valid.forEach(id => {
@@ -610,7 +630,7 @@ function rebuildMarkers(pending) {
 }
 function setHover(o, on) {
   if (!o || !o.userData.mat) return;
-  o.userData.mat.color.set(on ? '#ffffff' : '#ffd45a');
+  o.userData.mat.color.set(on ? '#ffffff' : o.userData.base || '#ffd45a');
   o.userData.marker.userData.hover = on;
 }
 
