@@ -22,6 +22,7 @@ Game có tiếng Anh và tiếng Việt, tự chọn theo trình duyệt; đổi
 - `index.html` — giao diện, luật chơi, AI
 - `public/i18n.js` — toàn bộ chữ trong game (Anh, Việt)
 - `src/board3d.js` — cảnh 3D (biển, bầu trời, quân cờ, chọn ô)
+- `src/sfx.js` — hiệu ứng âm thanh, tổng hợp bằng Web Audio (không dùng file âm thanh)
 - `public/models/tile_*.glb` — 6 ô địa hình xuất từ Blender
 - `tools/blender/hextiles.py` — script tạo ô trong Blender:
   `exec(open("tools/blender/hextiles.py").read()); build_all(); export_all()`

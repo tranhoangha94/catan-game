@@ -106,6 +106,12 @@ function roll(a, b, accent = '#f2c45a', speed = 1) {
     });
     sumEl.className = ''; sumEl.textContent = '';
     layer.classList.add('show');
+    if (speed >= .2) { // the bounce curve touches the table at these fractions of the throw
+      const sfx = (n, v) => window.Sfx && window.Sfx.play(n, v);
+      sfx('shake');
+      [[.16, .8], [.2, 1], [.56, .5], [.6, .6], [.8, .15], [.96, .22]].forEach(([k, v]) => setTimeout(() => sfx('diceHit', v), dur * k));
+      if (a + b !== 7) setTimeout(() => sfx('total'), dur + 60);
+    }
     if (!raf) raf = requestAnimationFrame(frame);
     anim = { t0: performance.now(), dur, items, landed: false, onLand: () => {
       sumEl.textContent = a + b; sumEl.style.color = a + b === 7 ? '' : accent;

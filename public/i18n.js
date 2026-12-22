@@ -8,8 +8,8 @@
   const vi = {
     _name: 'Tiếng Việt', _short: 'VI',
     subtitle: 'Quần Đảo Thương Hội',
-    you: 'Bạn', youObj: 'bạn', ai1: 'Hải Âu', ai2: 'Rái Cá', ai3: 'Bồ Nông',
-    btnRules: 'Luật chơi', btnNew: 'Ván mới', btnLang: 'Đổi ngôn ngữ', language: 'Ngôn ngữ',
+    you: 'Bạn', youObj: 'bạn', ai1: 'Hổ', ai2: 'Voi', ai3: 'Gấu',
+    btnRules: 'Luật chơi', btnNew: 'Ván mới', btnLang: 'Đổi ngôn ngữ', soundOn: 'Bật âm thanh', soundOff: 'Tắt âm thanh', language: 'Ngôn ngữ',
     cancel: 'Hủy', close: 'Đóng', gotIt: 'Đã hiểu', back: '← Quay lại',
     // resources, tiles, cards
     res_wood: 'Gỗ', res_brick: 'Đất sét', res_wool: 'Len', res_grain: 'Lúa', res_ore: 'Quặng',
@@ -33,7 +33,7 @@
     noRoad: 'Không còn vị trí hợp lệ để xây đường', noVillage: 'Không có vị trí hợp lệ — cần đường nối tới và cách làng khác ≥ 2 cạnh', noCity: 'Bạn không có làng nào để nâng cấp',
     drewVP: '🏛️ Bạn rút được Kỳ quan (+1 điểm bí mật)!', drew: n => `📜 Bạn rút được: ${n}`,
     // banner
-    banWon: n => `🏆 ${n} đã chiến thắng!`, banTurn: n => `⏳ Lượt của ${n}…`,
+    banWon: n => `🏆 ${n} đã chiến thắng!`, banTurn: n => `Lượt của ${n}…`,
     banRoll: '🎲 Lượt của bạn — gieo xúc xắc (có thể dùng thẻ Kế sách trước)', banMain: '🔨 Xây dựng, giao thương hoặc kết thúc lượt',
     // log
     logNew: n => `<b>Ván mới!</b> ${n} đi trước.`, logStart: (n, r) => `${n} nhận tài nguyên khởi đầu ${r}`,
@@ -134,8 +134,8 @@
   const en = {
     _name: 'English', _short: 'EN',
     subtitle: 'Isles of the Trade Guild',
-    you: 'You', youObj: 'you', ai1: 'Seagull', ai2: 'Otter', ai3: 'Pelican',
-    btnRules: 'Rules', btnNew: 'New game', btnLang: 'Change language', language: 'Language',
+    you: 'You', youObj: 'you', ai1: 'Tiger', ai2: 'Elephant', ai3: 'Bear',
+    btnRules: 'Rules', btnNew: 'New game', btnLang: 'Change language', soundOn: 'Turn sound on', soundOff: 'Turn sound off', language: 'Language',
     cancel: 'Cancel', close: 'Close', gotIt: 'Got it', back: '← Back',
     res_wood: 'Wood', res_brick: 'Clay', res_wool: 'Wool', res_grain: 'Wheat', res_ore: 'Ore',
     tile_wood: 'Pine forest', tile_brick: 'Clay hills', tile_wool: 'Meadow', tile_grain: 'Wheat field', tile_ore: 'Ore mountain', tile_desert: 'Desert',
@@ -155,7 +155,7 @@
     pickRoad: 'Choose an edge for your <b>Road</b>', pickVillage: 'Choose a corner for your <b>Village</b>', pickCity: 'Choose a Village to upgrade to a <b>City</b>',
     noRoad: 'There is nowhere left to build a road', noVillage: 'No valid spot — you need a road to it, at least 2 edges from other villages', noCity: 'You have no Village to upgrade',
     drewVP: '🏛️ You drew a Wonder (+1 secret point)!', drew: n => `📜 You drew: ${n}`,
-    banWon: n => `🏆 ${n} won the game!`, banTurn: n => `⏳ ${n}'s turn…`,
+    banWon: n => `🏆 ${n} won the game!`, banTurn: n => `${n}'s turn…`,
     banRoll: '🎲 Your turn — roll the dice (you may play a Strategy card first)', banMain: '🔨 Build, trade or end your turn',
     logNew: n => `<b>New game!</b> First to play: ${n}.`, logStart: (n, r) => `${n} received starting resources ${r}`,
     logRoute: (n, k) => `🛤️ ${n} claimed the <b>Longest Trade Route</b> (${k} roads)`, logRouteNone: '🛤️ Nobody holds the Longest Trade Route now',
