@@ -79,12 +79,12 @@ scene.add(sky);
 /* ---------------- ocean ---------------- */
 const oceanMat = new THREE.ShaderMaterial({
   fog: false,
-  uniforms: { uTime: { value: 0 }, sunDir: { value: SUN_DIR } },
+  uniforms: { uTime: { value: 0 }, sunDir: { value: SUN_DIR }, uLand: { value: new THREE.Vector2(1, 1) } }, // uLand: island size relative to the medium map
   vertexShader: `uniform float uTime; varying vec3 vW;
     void main(){ vec4 w = modelMatrix*vec4(position,1.);
       w.y += .035*sin(dot(w.xz, vec2(.95,.3))*1.2 + uTime*1.1) + .02*sin(dot(w.xz, vec2(-.4,.9))*1.9 + uTime*1.5);
       vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uTime; uniform vec3 sunDir; varying vec3 vW;
+  fragmentShader: `uniform float uTime; uniform vec3 sunDir; uniform vec2 uLand; varying vec3 vW;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
     float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
@@ -96,7 +96,7 @@ const oceanMat = new THREE.ShaderMaterial({
       g += (vec2(noise(p*3.+uTime*.4), noise(p*3.1-uTime*.35)) - .5)*.08;
       vec3 N = normalize(vec3(-g.x, 1., -g.y));
       vec3 V = normalize(cameraPosition - vW);
-      float d = length(p);
+      float d = length(p / uLand);
       vec3 deep = vec3(.04,.20,.36), shallow = vec3(.15,.60,.66);
       vec3 col = mix(deep, shallow, 1. - smoothstep(4.8, 9., d));
       float fres = pow(1. - max(dot(N,V),0.), 4.);
@@ -435,6 +435,7 @@ function stepTweens(now) {
 
 /* ---------------- board state ---------------- */
 let B = null, boardGroup = null, dynGroup = null, markerGroup = null;
+let land = 1; // island size relative to the medium map
 let tileMeshes = [], tokens = [], robber = null, robberTile = -1;
 const roadMeshes = new Map(), buildingMeshes = new Map();
 let hitList = [], hovered = null, pendingKey = '';
@@ -455,6 +456,15 @@ function build(board, game) {
   B.tiles.forEach(t => sandParts.push(new THREE.CylinderGeometry(1.22, 1.42, .7, 6).translate(t.x * SC, SAND_TOP - .35, t.y * SC)));
   const sand = new THREE.Mesh(mergeGeometries(sandParts), PM.sand); sand.receiveShadow = true; boardGroup.add(sand);
   sandParts.forEach(g => g.dispose());
+
+  // fit the water, shadows and camera to the island
+  const hx = Math.max(...B.tiles.map(t => Math.abs(t.x))) * SC, hz = Math.max(...B.tiles.map(t => Math.abs(t.y))) * SC;
+  oceanMat.uniforms.uLand.value.set((hx + 1.4) / (2 * Math.sqrt(3) + 1.4), (hz + 1.4) / 4.4);
+  const prev = land; land = Math.max((hx + 1.4) / (2 * Math.sqrt(3) + 1.4), (hz + 1.4) / 4.4);
+  const sh = 7 * Math.max(1, land); Object.assign(sun.shadow.camera, { left: -sh, right: sh, top: sh, bottom: -sh, far: 30 * Math.max(1, land) }); sun.shadow.camera.updateProjectionMatrix();
+  sun.position.set(-6, 11, 6).multiplyScalar(Math.max(1, land));
+  controls.maxDistance = 26 * Math.max(1, land);
+  if (introDone && land !== prev) resetView();
 
   const kit = new Kit();
   let firstGrain = true;
@@ -678,7 +688,7 @@ dom.addEventListener('pointerup', ev => {
 
 /* ---------------- camera intro / resize / loop ---------------- */
 let introDone = false;
-function homePos() { const a = camera.aspect || 1.5; const k = Math.max(1, 1.25 / a); return new THREE.Vector3(0, 8.6 * k, 9.2 * k); }
+function homePos() { const w = host.clientWidth, a = (w > 860 ? w - 394 : w) / (host.clientHeight || 1) || 1.5; const k = Math.max(1, 1.36 / a) * land; return new THREE.Vector3(0, 8.6 * k, 9.2 * k); }
 function intro() {
   introDone = true;
   const from = new THREE.Vector3(-6, 24, 22), to = homePos();
@@ -692,9 +702,9 @@ function resetView() {
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  // shift the board left when a side panel covers the right of the screen
-  const panel = w > 860 ? 394 : 0;
-  if (panel) camera.setViewOffset(w + panel, h, panel, 0, w, h); else camera.clearViewOffset();
+  // centre the board in the part of the screen the panel leaves free (right side on desktop, bottom 44vh on phones)
+  if (w > 860) camera.setViewOffset(w, h, 394 / 2, 0, w, h);
+  else camera.setViewOffset(w, h, 0, (h * .44 - 60) / 2, w, h);
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host); resize();

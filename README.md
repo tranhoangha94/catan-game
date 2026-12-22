@@ -13,6 +13,10 @@ npm run package  # build rồi đóng gói hextide-itch.zip để up lên itch.i
 
 Điều khiển: kéo chuột để xoay bàn cờ, lăn chuột để phóng to; bấm vào điểm sáng vàng để đặt làng/đường/Toán cướp.
 
+## Bản đồ
+
+Ba kích thước: Nhỏ (14 ô), Vừa (19 ô), Lớn (30 ô); mặc định theo số người chơi. Cấu hình nằm ở `MAPS` trong `index.html`.
+
 ## Ngôn ngữ
 
 Game có tiếng Anh và tiếng Việt, tự chọn theo trình duyệt; đổi bằng nút 🌐 hoặc thêm `?lang=en` / `?lang=vi` vào địa chỉ. Muốn thêm tiếng khác, chép khối `en` trong `public/i18n.js`, dịch lại và thêm vào `L10N`.

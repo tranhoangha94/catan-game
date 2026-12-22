@@ -22,7 +22,7 @@
     // setup screen
     setupTitle: inGame => `Thiết lập ván chơi mới${inGame ? ' — ván hiện tại sẽ bị bỏ' : ''}.`,
     yourName: 'Tên của bạn', nPlayers: 'Số người chơi', nPeople: k => `${k} người`, youPlusAI: k => `Bạn + ${k} AI`,
-    winAt: 'Điểm để thắng', points: n => `${n} điểm`, start: 'Bắt đầu',
+    winAt: 'Điểm để thắng', mapSize: 'Kích thước bản đồ', map_small: 'Nhỏ', map_medium: 'Vừa', map_large: 'Lớn', mapTiles: n => `${n} ô`, mapBest: 'gợi ý', points: n => `${n} điểm`, start: 'Bắt đầu',
     tutLabel: 'Hướng dẫn cho người mới', tutSub: 'Hiện mẹo từng bước trong lúc chơi',
     // prompts
     pickSettle: second => `Chọn vị trí đặt <b>Làng ${second ? 'thứ hai' : 'đầu tiên'}</b>`,
@@ -146,7 +146,7 @@
     dev_vp: 'Wonder',
     setupTitle: inGame => `Set up a new game${inGame ? ' — your current game will be lost' : ''}.`,
     yourName: 'Your name', nPlayers: 'Number of players', nPeople: k => `${k} players`, youPlusAI: k => `You + ${k} AI`,
-    winAt: 'Points to win', points: pts, start: 'Start',
+    winAt: 'Points to win', mapSize: 'Map size', map_small: 'Small', map_medium: 'Medium', map_large: 'Large', mapTiles: n => `${n} tiles`, mapBest: 'suggested', points: pts, start: 'Start',
     tutLabel: 'Beginner tutorial', tutSub: 'Shows step-by-step tips while you play',
     pickSettle: second => `Choose a spot for your <b>${second ? 'second' : 'first'} Village</b>`,
     pickSetupRoad: 'Place a <b>Road</b> next to your new Village',

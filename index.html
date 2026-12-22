@@ -117,7 +117,12 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 .pcount .dots{display:flex;gap:4px;height:14px}.pcount .dots i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.3)}
 .pcount.sel,.wins button.sel{border-color:var(--gold);background:rgba(242,196,90,.14)}
 .wins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.langs{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.langs{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.langs button{white-space:nowrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:480px){.two{grid-template-columns:1fr;gap:0}}
+.maps .pcount{padding:8px 4px;gap:2px}.maps em{font-style:normal;color:var(--gold)}
+@media (max-height:760px){.setup .logo{display:none}.setup .lbl{margin-top:10px}}
 .wins button{border:2px solid transparent;background:rgba(255,255,255,.05)}
 #diceLayer{position:absolute;inset:0;right:394px;z-index:5;pointer-events:none;opacity:0;transition:opacity .35s}
 #diceLayer.show{opacity:1}
@@ -247,6 +252,18 @@ const S = 60, W = Math.sqrt(3)*S;
 let WIN = 10;
 let SETUP = (()=>{ const d={n:4,name:'',win:10}; try{ Object.assign(d, JSON.parse(localStorage.getItem('hextide.setup')||'{}')); }catch(e){}
   if(Object.values(L10N).some(l=>l.you===d.name)) d.name=''; return d; })();
+// Kích thước bản đồ. rows: số ô mỗi hàng; tiles: số ô mỗi loại; nums: thẻ số; harbors: các cảng
+const MAPS = {
+  small:  { rows:[2,3,4,3,2], tiles:{wood:3,brick:2,wool:3,grain:3,ore:2,desert:1}, nums:[2,3,4,5,5,6,6,8,8,9,10,11,12],
+            harbors:['any','any','wood','brick','wool','grain','ore'], bank:19 },
+  medium: { rows:[3,4,5,4,3], tiles:{wood:4,brick:3,wool:4,grain:4,ore:3,desert:1}, nums:[2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12],
+            harbors:['any','any','any','any','wood','brick','wool','grain','ore'], bank:19 },
+  large:  { rows:[3,4,5,6,5,4,3], tiles:{wood:6,brick:5,wool:6,grain:6,ore:5,desert:2}, nums:[2,2,3,3,3,4,4,4,5,5,5,6,6,6,8,8,8,9,9,9,10,10,10,11,11,11,12,12],
+            harbors:['any','any','any','any','any','any','wood','brick','wool','grain','ore'], bank:24 },
+};
+const nTiles = k => MAPS[k].rows.reduce((a,b)=>a+b,0);
+const bestMap = n => ({2:'small',3:'medium',4:'large'})[n];
+const mapOf = () => MAPS[SETUP.map] ? SETUP.map : bestMap(SETUP.n); // chưa chọn thì theo số người chơi
 const NP = () => G ? G.players.length : SETUP.n;
 
 /* ================== UTILS ================== */
@@ -264,9 +281,10 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 let G = null, B = null, pending = null, M = null, T = null, BT = null;
 
 /* ================== BOARD ================== */
-function buildBoard(){
-  const coords=[]; for(let q=-2;q<=2;q++) for(let r=-2;r<=2;r++) if(Math.abs(q+r)<=2) coords.push([q,r]);
-  const types = shuffle(['wood','wood','wood','wood','brick','brick','brick','wool','wool','wool','wool','grain','grain','grain','grain','ore','ore','ore','desert']);
+function buildBoard(size='medium'){
+  const map=MAPS[size], mid=(map.rows.length-1)/2;
+  const coords=map.rows.flatMap((len,i)=>[...Array(len)].map((_,k)=>{ const r=i-mid; return [k-(len-1)/2-r/2, r]; }));
+  const types = shuffle(Object.entries(map.tiles).flatMap(([k,n])=>Array(n).fill(k)));
   const tiles=[], V=[], E=[], vmap={}, emap={};
   coords.forEach(([q,r],i)=>{
     const x=W*(q+r/2), y=1.5*S*r;
@@ -289,29 +307,30 @@ function buildBoard(){
   // numbers, no adjacent 6/8
   const hd=(a,b)=>(Math.abs(a.q-b.q)+Math.abs(a.r-b.r)+Math.abs(a.q+a.r-b.q-b.r))/2;
   const land=tiles.filter(t=>t.type!=='desert');
-  const nums=[2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
-  for(let tries=0;tries<3000;tries++){
+  const nums=[...map.nums];
+  for(let tries=0;tries<20000;tries++){
     shuffle(nums); land.forEach((t,i)=>t.num=nums[i]);
     const hot=land.filter(t=>t.num===6||t.num===8);
     if(!hot.some(a=>hot.some(b=>a!==b&&hd(a,b)===1))) break;
   }
   // harbors
   const coast=E.filter(e=>e.tiles.length===1).map(e=>({e,ang:Math.atan2((V[e.a].y+V[e.b].y)/2,(V[e.a].x+V[e.b].x)/2)})).sort((a,b)=>a.ang-b.ang);
-  const ht=shuffle(['any','any','any','any','wood','brick','wool','grain','ore']);
+  const ht=shuffle([...map.harbors]);
   const harbors=[];
-  [0,3,7,10,13,17,20,23,27].forEach((ix,k)=>{ const e=coast[ix].e; harbors.push({type:ht[k],edge:e.id}); V[e.a].harbor=ht[k]; V[e.b].harbor=ht[k]; });
-  return {tiles,V,E,harbors};
+  ht.map((_,k)=>Math.round(k*coast.length/ht.length)).forEach((ix,k)=>{ const e=coast[ix].e; harbors.push({type:ht[k],edge:e.id}); V[e.a].harbor=ht[k]; V[e.b].harbor=ht[k]; });
+  return {tiles,V,E,harbors,size};
 }
 
 /* ================== GAME SETUP ================== */
 function newGame(){
   closeModal(); pending=null;
-  B = buildBoard();
+  const size = DEMO ? 'medium' : mapOf(), stock=MAPS[size].bank;
+  B = buildBoard(size);
   const N = DEMO ? 4 : SETUP.n; WIN = DEMO ? 10 : SETUP.win;
   const start = rand(N);
   G = {
     seed: rand(1e6), start, cur:start, phase:'setup', turn:0,
-    bank:{wood:19,brick:19,wool:19,grain:19,ore:19},
+    bank:{wood:stock,brick:stock,wool:stock,grain:stock,ore:stock},
     deck: shuffle([...Array(14).fill('knight'),...Array(5).fill('vp'),'road','road','plenty','plenty','mono','mono']),
     robber: B.tiles.find(t=>t.type==='desert').id,
     dice:[3,4], rolling:false, devPlayed:false, busy:false, over:false, winner:null,
@@ -325,20 +344,24 @@ function newGame(){
 function confirmNew(){ showSetup(true); }
 function showSetup(inGame){
   const n=SETUP.n, w=SETUP.win;
-  const pcard=k=>`<button class="pcount ${n===k?'sel':''}" onclick="SETUP.n=${k};showSetup(${!!inGame})">
+  const pcard=k=>`<button class="pcount ${n===k?'sel':''}" onclick="SETUP.n=${k};SETUP.map=null;showSetup(${!!inGame})">
       <div class="dots">${PCOL.slice(0,k).map(c=>`<i style="background:${c}"></i>`).join('')}</div>
       <b>${tr('nPeople',k)}</b><small>${tr('youPlusAI',k-1)}</small></button>`;
   const wbtn=k=>`<button class="${w===k?'sel':''}" onclick="SETUP.win=${k};showSetup(${!!inGame})">${tr('points',k)}</button>`;
+  const mbtn=k=>`<button class="pcount ${mapOf()===k?'sel':''}" onclick="SETUP.map='${k}';showSetup(${!!inGame})">
+      <b>${tr('map_'+k)}</b><small>${tr('mapTiles',nTiles(k))}${bestMap(n)===k?` · <em>${tr('mapBest')}</em>`:''}</small></button>`;
   const lbtn=k=>`<button class="${LANG===k?'sel':''}" lang="${k}" onclick="setLang('${k}');showSetup(${!!inGame})">${L10N[k]._name}</button>`;
   openModal(`<div class="setup">
     <div class="logo">⛵</div><h3>Hextide · ${tr('subtitle')}</h3>
     <p>${tr('setupTitle',inGame)}</p>
-    <label class="lbl">${tr('language')}</label>
+    <div class="two"><div><label class="lbl">${tr('language')}</label>
     <div class="wins langs">${Object.keys(L10N).map(lbtn).join('')}</div>
-    <label class="lbl">${tr('yourName')}</label>
-    <input id="pname" maxlength="16" value="${esc(SETUP.name)}" placeholder="${tr('you')}" oninput="SETUP.name=this.value.trim()">
+    </div><div><label class="lbl">${tr('yourName')}</label>
+    <input id="pname" maxlength="16" value="${esc(SETUP.name)}" placeholder="${tr('you')}" oninput="SETUP.name=this.value.trim()"></div></div>
     <label class="lbl">${tr('nPlayers')}</label>
     <div class="pcounts">${[2,3,4].map(pcard).join('')}</div>
+    <label class="lbl">${tr('mapSize')}</label>
+    <div class="pcounts maps">${Object.keys(MAPS).map(mbtn).join('')}</div>
     <label class="lbl">${tr('winAt')}</label>
     <div class="wins">${[8,10,12].map(wbtn).join('')}</div>
     <label class="tutsw"><input type="checkbox" ${TUT.on?'checked':''} onchange="TUT.on=this.checked;if(this.checked)TUT.seen.clear();tutSave()"> <span><b>${tr('tutLabel')}</b><br><small>${tr('tutSub')}</small></span></label>
