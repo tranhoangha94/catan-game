@@ -130,6 +130,10 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 #coach .ch b{flex:1;font-size:15px;color:var(--gold)}
 #coach .cn{font-size:11px;color:var(--mute)}
 #coach .cb{color:#dfe8ef}
+#coach .got{margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(242,196,90,.13)}
+#coach .mynum{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:8px}
+#coach .mynum span{padding:1px 8px;border-radius:8px;background:rgba(255,255,255,.08);font-size:13px}
+#coach .mynum .hit{background:var(--gold);color:#22180a}
 #coach .cf{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 #coach .cf button{padding:6px 12px;font-size:13px}
 .coach-hl{outline:3px solid var(--gold)!important;outline-offset:3px;border-radius:10px;animation:hl 1s ease-in-out infinite alternate}
@@ -467,23 +471,27 @@ async function doRoll(){
   G.dice=[a,b];
   const s=a+b;
   log(`🎲 ${nm(G.cur)} gieo được <b>${s}</b>`);
+  if(s===7) G.last={a,b,n:7,by:G.cur,had:G.players.map(q=>sum(q.res))};
   render();
-  if(s===7) await handleSeven(gen); else produce(s);
+  if(s===7) await handleSeven(gen); else { produce(s); G.last={a,b,n:s,by:G.cur,...G.made}; }
   if(!alive(gen)) return;
   G.phase='main'; G.busy=false; render();
 }
 function produce(n){
   const owed=G.players.map(()=>zero());
-  const hits=B.tiles.filter(t=>t.num===n);
+  const hits=B.tiles.filter(t=>t.num===n), short=[];
   G.flash=hits.filter(t=>t.id!==G.robber).map(t=>t.id);
   hits.forEach(t=>{ if(t.id===G.robber) return; t.v.forEach(vid=>{const b=B.V[vid].b; if(b) owed[b.p][t.type]+=b.city?2:1;}); });
+  const due={...owed[0]};
   RES.forEach(r=>{
     const tot=owed.reduce((a,o)=>a+o[r],0);
     if(!tot||G.bank[r]>=tot) return;
+    short.push(r);
     const takers=owed.filter(o=>o[r]>0).length;
     if(takers===1) owed.forEach(o=>{ if(o[r]) o[r]=G.bank[r]; });
     else { owed.forEach(o=>o[r]=0); log(`Kho hết ${RI[r].n} — không ai nhận.`); }
   });
+  G.made={owed,due,short,robber:G.robber,tiles:hits.map(t=>({id:t.id,type:t.type,mine:t.v.map(v=>B.V[v].b).filter(b=>b&&b.p===0).map(b=>!!b.city)}))};
   let any=false;
   owed.forEach((o,i)=>{ if(sum(o)){ any=true; RES.forEach(r=>{G.players[i].res[r]+=o[r]; G.bank[r]-=o[r];}); log(`${nm(i)} nhận ${resStr(o)}`);} });
   if(!any) log('<span class="mute">Không ai nhận được tài nguyên.</span>');
@@ -901,7 +909,10 @@ const TIPS = [
   {id:'ai', icon:'🤖', title:'Lượt của AI', when:()=>G.phase!=='setup'&&G.cur!==0,
    body:()=>`Đối thủ đang đi. Xem bảng <b>Người chơi</b> và <b>Nhật ký</b> để biết họ làm gì. Khi AI gieo trúng số ô cạnh làng của bạn, <b>bạn vẫn nhận tài nguyên</b>.`},
   {id:'roll', icon:'🎲', title:'Gieo xúc xắc', target:'[data-a=roll]', when:()=>G.cur===0&&G.phase==='roll'&&!G.busy&&!pending,
-   body:()=>`Mỗi lượt bắt đầu bằng gieo 2 xúc xắc. Mọi ô có số bằng <b>tổng điểm</b> sẽ sản xuất: mỗi Làng cạnh ô nhận 1 lá, Thành phố nhận 2.`},
+   body:()=>`Cộng 2 xúc xắc lại, rồi nhìn các ô mang <b>đúng con số đó</b>:<br>
+     • <b>2–6 và 8–12</b>: ô đó sản xuất. Mỗi 🏠 Làng cạnh ô nhận <b>1 lá</b>, 🏰 Thành phố nhận <b>2 lá</b>. Áp dụng cho <b>mọi người chơi</b>, dù ai gieo.<br>
+     • <b>7</b>: không ô nào sản xuất. Ai có hơn 7 lá phải bỏ một nửa, người gieo dời ☠️ Toán cướp và cướp 1 lá.<br>
+     ${myNumbers()}<br><span class="mute">Sau mỗi lần gieo, khung này sẽ giải thích kết quả.</span>`},
   {id:'build', icon:'🔨', title:'Xây dựng & kết thúc lượt', target:'.acts', when:()=>humanMain(),
    body:()=>`Nút sáng lên khi bạn <b>đủ tài nguyên</b>; chi phí ghi ngay dưới mỗi nút:<br>🛤️ Đường 🌲🧱 · 🏠 Làng 🌲🧱🐑🌾 · 🏰 Thành phố 🌾🌾⛏️⛏️⛏️ · 📜 Thẻ Kế sách 🐑🌾⛏️<br>Xong việc thì bấm <b>⏭️ Kết thúc lượt</b>.`},
   {id:'hand', icon:'🂠', title:'Tài nguyên của bạn', target:'.hand', when:()=>humanMain()&&sum(me().res)>0,
@@ -917,11 +928,57 @@ const TIPS = [
   {id:'awards', icon:'🏆', title:'Danh hiệu +2 điểm', when:()=>G.longest!==null||G.army!==null,
    body:()=>`<b>🛤️ Thương lộ dài nhất</b>: chuỗi đường liền ≥ 5 đoạn dài nhất bàn.<br><b>🛡️ Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.<br>Mỗi danh hiệu +2 điểm — và có thể bị giành lại!`},
 ];
+// "Số của bạn": con số nào cho tài nguyên gì
+function myNumbers(){
+  const by={};
+  B.tiles.forEach(t=>{ if(!t.num||t.id===G.robber) return; t.v.forEach(v=>{ const b=B.V[v].b; if(b&&b.p===0){ (by[t.num]=by[t.num]||zero())[t.type]+=b.city?2:1; } }); });
+  const ks=Object.keys(by).map(Number).sort((a,b)=>a-b);
+  return ks.length?`<div class="mynum"><small>Số của bạn:</small>${ks.map(k=>`<span class="${G.last&&G.last.n===k?'hit':''}"><b>${k}</b> ${resStr(by[k])}</span>`).join('')}</div>`:'';
+}
+// Giải thích lần gieo vừa rồi theo đúng thế cờ
+function rollBody(L){
+  const who=L.by===0?'Bạn':nm(L.by);
+  if(L.n===7){
+    const over=L.had.map((c,i)=>c>7?`${nm(i)} (${c} lá, bỏ ${Math.floor(c/2)})`:'').filter(Boolean);
+    return `<b>Số 7: không ô nào sản xuất.</b> Lần lượt:<br>
+      1. Ai có hơn 7 lá phải bỏ một nửa: ${over.length?over.join(', '):'lần này không ai phải bỏ'}.<br>
+      2. ${who} dời ☠️ Toán cướp sang ô khác. Ô đó ngừng sản xuất cho tới khi Toán cướp đi.<br>
+      3. ${who} cướp ngẫu nhiên 1 lá của một người có nhà cạnh ô đó (nếu họ còn bài).${L.by===0?`<br><b>${L.had[0]>7?'Hãy chọn bài để bỏ, rồi':'Giờ hãy'} bấm chọn một ô trên bàn cờ.</b>`:''}`;
+  }
+  const rows=L.tiles.map(t=>{
+    const nh=t.mine.filter(c=>!c).length, nc=t.mine.length-nh, name=`${t.type==='desert'?'':RI[t.type].i} ${TN[t.type]}`;
+    if(t.id===L.robber) return `• ${name}: bị ☠️ Toán cướp chặn, không ai nhận gì.`;
+    if(!t.mine.length) return `• ${name}: bạn không có nhà cạnh ô này.`;
+    return `• ${name}: bạn có ${[nh?`${nh} 🏠 Làng`:'',nc?`${nc} 🏰 Thành phố`:''].filter(Boolean).join(' và ')} cạnh ô → <b>${nh+nc*2} ${RI[t.type].n}</b>`;
+  });
+  const lack=L.short.filter(r=>L.due[r]>L.owed[0][r]).map(r=>RI[r].n);
+  const others=L.owed.map((o,i)=>i&&sum(o)?`${nm(i)} ${resStr(o)}`:'').filter(Boolean);
+  return `${who} gieo ${L.a} + ${L.b} = <b>${L.n}</b> → các ô số <b>${L.n}</b> sản xuất:<br>${rows.join('<br>')}
+    ${lack.length?`<br>Kho không đủ ${lack.join(', ')} nên bạn không nhận đủ.`:''}
+    <div class="got">${sum(L.owed[0])?`Bạn nhận: <b>${resStr(L.owed[0])}</b>`:'Lần này bạn không nhận được gì.'}${others.length?`<br><small>Người khác nhận: ${others.join(' · ')}</small>`:''}</div>${myNumbers()}`;
+}
+function drawRoll(){
+  const L=G.last, box=$('#coach');
+  box.innerHTML=`<div class="ch"><span class="ci">🎲</span><b>${L.by===0?'Bạn':G.players[L.by].name} gieo được ${L.n}</b><span class="cn">Kết quả gieo</span></div>
+    <div class="cb">${rollBody(L)}</div>
+    <div class="cf"><button class="ghost" onclick="tutOff()">Tắt hướng dẫn</button><button class="pri" onclick="rollOK()">Đã hiểu ✓</button></div>`;
+  box.classList.add('show');
+}
+function rollOK(){ if(G.last) G.last.done=true; TUT.shown=null; tutTick(); }
+function clearHL(){ document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); }
 function tutTick(){
   const box=$('#coach');
   if(!G || DEMO || !TUT.on || G.over){ box.classList.remove('show'); TUT.cur=null; return; }
-  if(!TUT.cur){ TUT.cur = TIPS.find(t=>!TUT.seen.has(t.id) && t.when()) || null; if(TUT.cur) drawTip(); }
-  if(!TUT.cur){ box.classList.remove('show'); return; }
+  // kết quả gieo của bạn được ưu tiên; của AI thì nhường chỗ cho mẹo đang chờ
+  const L=G.last && !G.last.done && !G.rolling ? G.last : null;
+  if(L && L.by===0){
+    if(TUT.cur){ if(TUT.cur.id==='roll'){ TUT.seen.add('roll'); tutSave(); } TUT.cur=null; clearHL(); }
+    if(TUT.shown!==L){ TUT.shown=L; drawRoll(); }
+    return;
+  }
+  if(!TUT.cur){ TUT.cur = TIPS.find(t=>!TUT.seen.has(t.id) && t.when()) || null; if(TUT.cur){ TUT.shown=null; drawTip(); } }
+  if(!TUT.cur && L){ if(TUT.shown!==L){ TUT.shown=L; drawRoll(); } return; }
+  if(!TUT.cur){ TUT.shown=null; box.classList.remove('show'); return; }
   if(TUT.cur.target) document.querySelectorAll(TUT.cur.target).forEach(el=>el.classList.add('coach-hl'));
 }
 function drawTip(){
@@ -932,7 +989,7 @@ function drawTip(){
   box.classList.add('show');
 }
 function tutNext(){ if(TUT.cur) TUT.seen.add(TUT.cur.id); TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); }
-function tutOff(){ TUT.on=false; TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
+function tutOff(){ TUT.on=false; TUT.cur=null; TUT.shown=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
 window.bootGame=()=>{ if(DEMO) newGame(); else showSetup(false); };
 </script>
 <script type="module" src="/src/dice3d.js"></script>
