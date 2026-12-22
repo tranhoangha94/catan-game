@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hextide — Quần Đảo Thương Hội</title>
+<title>Hextide</title>
 <style>
 :root{--bg:#0e1f2e;--panel:#152c42;--panel2:#1b3753;--ink:#eef3f7;--mute:#9fb3c6;--gold:#f2c45a;--line:#2a4a68}
 *{box-sizing:border-box}
@@ -113,6 +113,7 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 .pcount .dots{display:flex;gap:4px;height:14px}.pcount .dots i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.3)}
 .pcount.sel,.wins button.sel{border-color:var(--gold);background:rgba(242,196,90,.14)}
 .wins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.langs{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .wins button{border:2px solid transparent;background:rgba(255,255,255,.05)}
 #diceLayer{position:absolute;inset:0;right:394px;z-index:5;pointer-events:none;opacity:0;transition:opacity .35s}
 #diceLayer.show{opacity:1}
@@ -171,10 +172,11 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 <body>
 <div id="app">
   <header>
-    <h1>⛵ Hextide <span>· Quần Đảo Thương Hội</span></h1>
+    <h1>⛵ Hextide <span id="hSub"></span></h1>
     <div class="sp"></div>
-    <button class="ghost" onclick="showRules()">📖 Luật chơi</button>
-    <button onclick="confirmNew()">🔄 Ván mới</button>
+    <button class="ghost" id="hLang" onclick="nextLang()"></button>
+    <button class="ghost" id="hRules" onclick="showRules()"></button>
+    <button id="hNew" onclick="confirmNew()"></button>
   </header>
   <main>
     <section id="boardWrap">
@@ -187,6 +189,7 @@ aside{position:absolute;z-index:6;top:12px;right:12px;bottom:12px;width:370px;ba
 </div>
 <div id="modal"></div>
 
+<script src="/i18n.js"></script>
 <script>
 /* ================== CONSTANTS ================== */
 const Q = new URLSearchParams(location.search);
@@ -195,22 +198,23 @@ let SPEED = DEMO ? 0.03 : 1;
 function startDemo(speed=0.03){ DEMO=true; SPEED=speed; newGame(); } // debug: AI vs AI
 const RES = ['wood','brick','wool','grain','ore'];
 const RI = {
-  wood:{n:'Gỗ',i:'🌲',c:'#3d7a35'}, brick:{n:'Đất sét',i:'🧱',c:'#b45a32'},
-  wool:{n:'Len',i:'🐑',c:'#7fae48'}, grain:{n:'Lúa',i:'🌾',c:'#cf9e33'}, ore:{n:'Quặng',i:'⛏️',c:'#6f7586'}
+  wood:{i:'🌲',c:'#3d7a35'}, brick:{i:'🧱',c:'#b45a32'}, wool:{i:'🐑',c:'#7fae48'}, grain:{i:'🌾',c:'#cf9e33'}, ore:{i:'⛏️',c:'#6f7586'}
 };
-const TN = {wood:'Rừng thông',brick:'Đồi đất sét',wool:'Đồng cỏ',grain:'Ruộng lúa',ore:'Núi quặng',desert:'Hoang mạc'};
+// names are getters so they always follow the current language
+const named = (o,k,key) => Object.defineProperty(o,k,{enumerable:true,get:()=>tr(key)});
+RES.forEach(r=>named(RI[r],'n','res_'+r));
+const TN = {}; [...RES,'desert'].forEach(k=>named(TN,k,'tile_'+k));
 const COST = {road:{wood:1,brick:1}, settlement:{wood:1,brick:1,wool:1,grain:1}, city:{grain:2,ore:3}, dev:{wool:1,grain:1,ore:1}};
-const DEV = {
-  knight:{n:'Vệ binh',i:'🛡️',d:'Dời Toán cướp & cướp 1 lá bài'},
-  road:{n:'Mở đường',i:'🛤️',d:'Xây miễn phí 2 con đường'},
-  plenty:{n:'Mùa bội thu',i:'🎁',d:'Lấy 2 tài nguyên bất kỳ từ kho'},
-  mono:{n:'Độc quyền',i:'💰',d:'Lấy hết 1 loại tài nguyên của mọi người'}
-};
+const DEV = { knight:{i:'🛡️'}, road:{i:'🛤️'}, plenty:{i:'🎁'}, mono:{i:'💰'} };
+Object.keys(DEV).forEach(k=>{ named(DEV[k],'n','dev_'+k); named(DEV[k],'d','dev_'+k+'_d'); });
 const PCOL = ['#e0533d','#3f7fd9','#38a85a','#9a5fd6'];
-const PNAME = ['Bạn','Hải Âu','Rái Cá','Bồ Nông'];
+// player 0 without a custom name is shown as "You" / "Bạn"
+const pname = i => i ? tr('ai'+i) : (!DEMO&&SETUP.name) || tr('you');
+const esc = x => String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const S = 60, W = Math.sqrt(3)*S;
 let WIN = 10;
-let SETUP = (()=>{ try{ return Object.assign({n:4,name:'Bạn',win:10}, JSON.parse(localStorage.getItem('hextide.setup')||'{}')); }catch(e){ return {n:4,name:'Bạn',win:10}; } })();
+let SETUP = (()=>{ const d={n:4,name:'',win:10}; try{ Object.assign(d, JSON.parse(localStorage.getItem('hextide.setup')||'{}')); }catch(e){}
+  if(Object.values(L10N).some(l=>l.you===d.name)) d.name=''; return d; })();
 const NP = () => G ? G.players.length : SETUP.n;
 
 /* ================== UTILS ================== */
@@ -280,10 +284,10 @@ function newGame(){
     robber: B.tiles.find(t=>t.type==='desert').id,
     dice:[3,4], rolling:false, devPlayed:false, busy:false, over:false, winner:null,
     longest:null, army:null, flash:[], log:[], gen:(G?G.gen+1:1),
-    players: PNAME.slice(0,N).map((n,i)=>({id:i,name:(i===0&&!DEMO?(SETUP.name||'Bạn'):n),color:PCOL[i],ai:i!==0||DEMO,res:zero(),dev:[],newDev:[],vpCards:0,knights:0,roads:15,settlements:5,cities:4,roadLen:0}))
+    players: [...Array(N).keys()].map(i=>({id:i,get name(){ return esc(pname(i)); },color:PCOL[i],ai:i!==0||DEMO,res:zero(),dev:[],newDev:[],vpCards:0,knights:0,roads:15,settlements:5,cities:4,roadLen:0}))
   };
   renderStatic(); render();
-  log(`<b>Ván mới!</b> ${nm(start)} đi trước.`);
+  log(()=>tr('logNew',nm(start,true)));
   runSetup(G.gen);
 }
 function confirmNew(){ showSetup(true); }
@@ -291,23 +295,26 @@ function showSetup(inGame){
   const n=SETUP.n, w=SETUP.win;
   const pcard=k=>`<button class="pcount ${n===k?'sel':''}" onclick="SETUP.n=${k};showSetup(${!!inGame})">
       <div class="dots">${PCOL.slice(0,k).map(c=>`<i style="background:${c}"></i>`).join('')}</div>
-      <b>${k} người</b><small>Bạn + ${k-1} AI</small></button>`;
-  const wbtn=k=>`<button class="${w===k?'sel':''}" onclick="SETUP.win=${k};showSetup(${!!inGame})">${k} điểm</button>`;
+      <b>${tr('nPeople',k)}</b><small>${tr('youPlusAI',k-1)}</small></button>`;
+  const wbtn=k=>`<button class="${w===k?'sel':''}" onclick="SETUP.win=${k};showSetup(${!!inGame})">${tr('points',k)}</button>`;
+  const lbtn=k=>`<button class="${LANG===k?'sel':''}" lang="${k}" onclick="setLang('${k}');showSetup(${!!inGame})">${L10N[k]._name}</button>`;
   openModal(`<div class="setup">
-    <div class="logo">⛵</div><h3>Hextide · Quần Đảo Thương Hội</h3>
-    <p>Thiết lập ván chơi mới${inGame?' — ván hiện tại sẽ bị bỏ':''}.</p>
-    <label class="lbl">Tên của bạn</label>
-    <input id="pname" maxlength="16" value="${(SETUP.name||'').replace(/"/g,'&quot;')}" oninput="SETUP.name=this.value.trim()||'Bạn'">
-    <label class="lbl">Số người chơi</label>
+    <div class="logo">⛵</div><h3>Hextide · ${tr('subtitle')}</h3>
+    <p>${tr('setupTitle',inGame)}</p>
+    <label class="lbl">${tr('language')}</label>
+    <div class="wins langs">${Object.keys(L10N).map(lbtn).join('')}</div>
+    <label class="lbl">${tr('yourName')}</label>
+    <input id="pname" maxlength="16" value="${esc(SETUP.name)}" placeholder="${tr('you')}" oninput="SETUP.name=this.value.trim()">
+    <label class="lbl">${tr('nPlayers')}</label>
     <div class="pcounts">${[2,3,4].map(pcard).join('')}</div>
-    <label class="lbl">Điểm để thắng</label>
+    <label class="lbl">${tr('winAt')}</label>
     <div class="wins">${[8,10,12].map(wbtn).join('')}</div>
-    <label class="tutsw"><input type="checkbox" ${TUT.on?'checked':''} onchange="TUT.on=this.checked;if(this.checked)TUT.seen.clear();tutSave()"> <span><b>Hướng dẫn cho người mới</b><br><small>Hiện mẹo từng bước trong lúc chơi</small></span></label>
-    <div class="mact"><button class="ghost" onclick="showRules('setup')">📖 Luật chơi</button>${inGame?'<button class="ghost" onclick="closeModal()">Hủy</button>':''}<button class="pri" onclick="startFromSetup()">⛵ Bắt đầu</button></div>
+    <label class="tutsw"><input type="checkbox" ${TUT.on?'checked':''} onchange="TUT.on=this.checked;if(this.checked)TUT.seen.clear();tutSave()"> <span><b>${tr('tutLabel')}</b><br><small>${tr('tutSub')}</small></span></label>
+    <div class="mact"><button class="ghost" onclick="showRules('setup')">📖 ${tr('btnRules')}</button>${inGame?`<button class="ghost" onclick="closeModal()">${tr('cancel')}</button>`:''}<button class="pri" onclick="startFromSetup()">⛵ ${tr('start')}</button></div>
   </div>`);
 }
 function startFromSetup(){
-  const i=document.getElementById('pname'); if(i) SETUP.name=i.value.trim()||'Bạn';
+  const i=document.getElementById('pname'); if(i) SETUP.name=i.value.trim();
   try{ localStorage.setItem('hextide.setup',JSON.stringify(SETUP)); }catch(e){}
   newGame();
 }
@@ -326,17 +333,17 @@ async function runSetup(gen){
       await sleep(350); if(!alive(gen)) return;
       e=aiSetupRoad(p,v); placeRoad(p,e,true);
     } else {
-      v=await pick('vertex', B.V.filter(x=>distanceOK(x.id)).map(x=>x.id), `Chọn vị trí đặt <b>Làng ${second?'thứ hai':'đầu tiên'}</b>`);
+      v=await pick('vertex', B.V.filter(x=>distanceOK(x.id)).map(x=>x.id), ()=>tr('pickSettle',second));
       if(!alive(gen)) return;
       placeSettlement(p,v,true); render();
-      e=await pick('edge', B.V[v].edges.filter(id=>B.E[id].road===null), 'Đặt một <b>con đường</b> nối với làng vừa xây');
+      e=await pick('edge', B.V[v].edges.filter(id=>B.E[id].road===null), ()=>tr('pickSetupRoad'));
       if(!alive(gen)) return;
       placeRoad(p,e,true);
     }
     if(second){
       const got=zero();
       B.V[v].tiles.forEach(t=>{const ty=B.tiles[t].type; if(ty!=='desert'&&G.bank[ty]>0){p.res[ty]++;G.bank[ty]--;got[ty]++;}});
-      log(`${nm(p.id)} nhận tài nguyên khởi đầu ${resStr(got)}`);
+      log(()=>tr('logStart',nm(p.id),resStr(got)));
     }
     render();
   }
@@ -345,9 +352,10 @@ async function runSetup(gen){
 }
 
 /* ================== RULES / HELPERS ================== */
-const nm = id => `<b style="color:${PCOL[id]}">${G.players[id].name}</b>`;
+const nm = (id,obj) => `<b style="color:${PCOL[id]}">${obj&&id===0&&!DEMO&&!SETUP.name?tr('youObj'):G.players[id].name}</b>`; // obj: giữa câu
 const cur = () => G.players[G.cur];
-function log(html){ G.log.unshift(html); if(G.log.length>120) G.log.pop(); }
+function log(text){ G.log.unshift(text); // text: hàm trả về HTML, để nhật ký đổi theo ngôn ngữ
+  if(G.log.length>120) G.log.pop(); }
 function canAfford(p,c){ return RES.every(r=>p.res[r]>=(c[r]||0)); }
 function pay(p,c){ RES.forEach(r=>{const n=c[r]||0; p.res[r]-=n; G.bank[r]+=n;}); }
 function distanceOK(vid){ const v=B.V[vid]; return !v.b && v.adj.every(a=>!B.V[a].b); }
@@ -403,20 +411,20 @@ function updateLongest(){
   const nw = top.length===1 ? top[0].id : null;
   if(nw!==h){
     G.longest=nw;
-    if(nw!==null) log(`🛤️ ${nm(nw)} giành <b>Thương lộ dài nhất</b> (${max} đoạn)`);
-    else log(`🛤️ Danh hiệu Thương lộ dài nhất bị bỏ trống`);
+    if(nw!==null) log(()=>tr('logRoute',nm(nw),max));
+    else log(()=>tr('logRouteNone'));
   }
 }
 function updateArmy(p){
   const h=G.army;
   if(p.knights>=3 && h!==p.id && (h===null || p.knights>G.players[h].knights)){
-    G.army=p.id; log(`🛡️ ${nm(p.id)} giành <b>Đội vệ binh mạnh nhất</b> (${p.knights})`);
+    G.army=p.id; const k=p.knights; log(()=>tr('logArmy',nm(p.id),k));
   }
 }
 function placeSettlement(p,v,free){
   if(!free) pay(p,COST.settlement);
   B.V[v].b={p:p.id,city:false}; p.settlements--;
-  log(`${nm(p.id)} xây một Làng 🏠`);
+  log(()=>tr('logVillage',nm(p.id)));
   updateLongest();
 }
 function placeRoad(p,e,free){
@@ -426,12 +434,12 @@ function placeRoad(p,e,free){
 }
 function placeCity(p,v){
   pay(p,COST.city); B.V[v].b.city=true; p.settlements++; p.cities--;
-  log(`${nm(p.id)} nâng cấp thành Thành phố 🏰`);
+  log(()=>tr('logCity',nm(p.id)));
 }
 function buyDev(p){
   pay(p,COST.dev); const c=G.deck.pop();
   if(c==='vp') p.vpCards++; else p.newDev.push(c);
-  log(`${nm(p.id)} mua 1 thẻ Kế sách 📜`);
+  log(()=>tr('logDev',nm(p.id)));
   return c;
 }
 function steal(p,v){
@@ -439,16 +447,16 @@ function steal(p,v){
   if(!pool.length) return;
   const r=pool[rand(pool.length)]; v.res[r]--; p.res[r]++;
   const seen = (p.id===0||v.id===0) && !DEMO;
-  log(`${nm(p.id)} cướp ${seen?RI[r].i+' '+RI[r].n:'1 lá bài'} của ${nm(v.id)}`);
+  log(()=>tr('logSteal',nm(p.id),seen?RI[r].i+' '+RI[r].n:'',nm(v.id,true)));
 }
 function checkWin(){
   if(!G || G.over || G.phase==='setup') return false;
   const p=cur();
   if(vp(p)>=WIN){
     G.over=true; G.winner=p.id; pending=null; render();
-    log(`🏆 ${nm(p.id)} chiến thắng với ${vp(p)} điểm!`);
-    const rows=[...G.players].sort((a,b)=>vp(b)-vp(a)).map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${vp(q)} điểm${q.vpCards?` (gồm ${q.vpCards} Kỳ quan)`:''}</span></div>`).join('');
-    openModal(`<h3>🏆 ${p.id===0&&!DEMO?'Bạn đã chiến thắng!':p.name+' chiến thắng!'}</h3><p>Sau ${G.turn} lượt chơi.</p><div class="scores">${rows}</div><div class="mact"><button class="ghost" onclick="closeModal()">Xem bàn cờ</button><button class="pri" onclick="newGame()">Chơi ván mới</button></div>`);
+    const won=vp(p); log(()=>tr('logWin',nm(p.id),won)); renderSide();
+    const rows=[...G.players].sort((a,b)=>vp(b)-vp(a)).map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${tr('points',vp(q))}${q.vpCards?tr('withWonders',q.vpCards):''}</span></div>`).join('');
+    openModal(`<h3>🏆 ${p.id===0&&!DEMO?tr('youWon'):tr('aiWon',p.name)}</h3><p>${tr('afterTurns',G.turn)}</p><div class="scores">${rows}</div><div class="mact"><button class="ghost" onclick="closeModal()">${tr('viewBoard')}</button><button class="pri" onclick="newGame()">${tr('playAgain')}</button></div>`);
     return true;
   }
   return false;
@@ -460,7 +468,7 @@ async function startTurn(){
   const p=cur(), gen=G.gen;
   G.turn++; G.devPlayed=false; G.phase='roll';
   p.dev.push(...p.newDev); p.newDev=[];
-  log(`<span class="mute">— Lượt ${G.turn}: ${p.name} —</span>`);
+  const turn=G.turn; log(()=>`<span class="mute">${tr('logTurn',turn,p.name)}</span>`);
   render();
   if(checkWin()) return;
   if(p.ai) await aiTurn(p,gen);
@@ -482,7 +490,7 @@ async function doRoll(){
   G.rolling=false;
   G.dice=[a,b];
   const s=a+b;
-  log(`🎲 ${nm(G.cur)} gieo được <b>${s}</b>`);
+  const by=G.cur; log(()=>tr('logRoll',nm(by),s));
   if(s===7) G.last={a,b,n:7,by:G.cur,had:G.players.map(q=>sum(q.res))};
   render();
   if(s===7) await handleSeven(gen); else { produce(s); G.last={a,b,n:s,by:G.cur,...G.made}; }
@@ -501,26 +509,26 @@ function produce(n){
     short.push(r);
     const takers=owed.filter(o=>o[r]>0).length;
     if(takers===1) owed.forEach(o=>{ if(o[r]) o[r]=G.bank[r]; });
-    else { owed.forEach(o=>o[r]=0); log(`Kho hết ${RI[r].n} — không ai nhận.`); }
+    else { owed.forEach(o=>o[r]=0); log(()=>tr('logBankOut',RI[r].n)); }
   });
   G.made={owed,due,short,robber:G.robber,tiles:hits.map(t=>({id:t.id,type:t.type,mine:t.v.map(v=>B.V[v].b).filter(b=>b&&b.p===0).map(b=>!!b.city)}))};
   let any=false;
-  owed.forEach((o,i)=>{ if(sum(o)){ any=true; RES.forEach(r=>{G.players[i].res[r]+=o[r]; G.bank[r]-=o[r];}); log(`${nm(i)} nhận ${resStr(o)}`);} });
-  if(!any) log('<span class="mute">Không ai nhận được tài nguyên.</span>');
+  owed.forEach((o,i)=>{ if(sum(o)){ any=true; RES.forEach(r=>{G.players[i].res[r]+=o[r]; G.bank[r]-=o[r];}); log(()=>tr('logGot',nm(i),resStr(o)));} });
+  if(!any) log(()=>`<span class="mute">${tr('logNone')}</span>`);
   if(window.Board3D) window.Board3D.flash(G.flash);
 }
 async function handleSeven(gen){
-  log(`☠️ Số 7! Toán cướp xuất hiện.`);
+  log(()=>tr('logSeven'));
   for(const q of G.players){
     const tot=sum(q.res);
     if(tot<=7) continue;
     const n=Math.floor(tot/2);
     if(q.ai) aiDiscard(q,n);
     else {
-      const sel=await counterModal({title:`Bỏ ${n} lá bài`,desc:`Bạn có ${tot} lá (>7), phải trả lại kho một nửa.`,max:{...q.res},total:n,ok:'Bỏ bài'});
+      const sel=await counterModal({title:tr('discardT',n),desc:tr('discardD',tot),max:{...q.res},total:n,ok:tr('discardOk')});
       if(!alive(gen)) return;
       RES.forEach(r=>{q.res[r]-=sel[r]; G.bank[r]+=sel[r];});
-      log(`${nm(0)} bỏ ${resStr(sel)}`);
+      log(()=>tr('logDiscard',nm(0),resStr(sel)));
     }
     render();
   }
@@ -529,9 +537,9 @@ async function handleSeven(gen){
 async function moveRobber(p,gen){
   let t;
   if(p.ai){ await sleep(450); t=aiRobberTile(p); }
-  else t=await pick('tile', B.tiles.filter(x=>x.id!==G.robber).map(x=>x.id), 'Chọn ô đất để dời <b>Toán cướp</b> tới');
+  else t=await pick('tile', B.tiles.filter(x=>x.id!==G.robber).map(x=>x.id), ()=>tr('pickRobber'));
   if(!alive(gen)) return;
-  G.robber=t; log(`${nm(p.id)} dời Toán cướp tới ${TN[B.tiles[t].type]}${B.tiles[t].num?' ('+B.tiles[t].num+')':''}`);
+  G.robber=t; const to=B.tiles[t]; log(()=>tr('logRobber',nm(p.id),TN[to.type]+(to.num?` (${to.num})`:'')));
   render();
   const vic=[...new Set(B.tiles[t].v.map(v=>B.V[v].b).filter(b=>b&&b.p!==p.id).map(b=>b.p))].map(i=>G.players[i]).filter(q=>sum(q.res)>0);
   if(!vic.length) return;
@@ -545,7 +553,7 @@ async function playDev(p,card){
   const i=p.dev.indexOf(card), gen=G.gen;
   if(i<0||G.devPlayed) return false;
   p.dev.splice(i,1); G.devPlayed=true;
-  log(`${nm(p.id)} dùng thẻ ${DEV[card].i} <b>${DEV[card].n}</b>`);
+  log(()=>tr('logPlay',nm(p.id),`${DEV[card].i} <b>${DEV[card].n}</b>`));
   render();
   if(card==='knight'){
     p.knights++; updateArmy(p); render();
@@ -553,22 +561,22 @@ async function playDev(p,card){
   } else if(card==='road'){
     for(let k=0;k<2;k++){
       const valid=validRoads(p); if(!valid.length) break;
-      const e = p.ai ? aiRoad(p) : await pick('edge',valid,`Mở đường: đặt đường miễn phí <b>${k+1}/2</b>`,true);
+      const e = p.ai ? aiRoad(p) : await pick('edge',valid,()=>tr('pickFreeRoad',k+1),true);
       if(!alive(gen)||e==null) break;
       placeRoad(p,e,true); render(); if(p.ai) await sleep(300);
     }
   } else if(card==='plenty'){
-    const sel = p.ai ? aiPlenty(p) : await counterModal({title:'🎁 Mùa bội thu',desc:'Chọn 2 tài nguyên để lấy từ kho.',max:{...G.bank},total:Math.min(2,sum(G.bank)),ok:'Nhận'});
+    const sel = p.ai ? aiPlenty(p) : await counterModal({title:'🎁 '+DEV.plenty.n,desc:tr('plentyD'),max:{...G.bank},total:Math.min(2,sum(G.bank)),ok:tr('plentyOk')});
     if(!alive(gen)) return;
     RES.forEach(r=>{const n=Math.min(sel[r],G.bank[r]); p.res[r]+=n; G.bank[r]-=n;});
-    log(`${nm(p.id)} nhận ${resStr(sel)} từ kho`);
+    log(()=>tr('logPlenty',nm(p.id),resStr(sel)));
   } else if(card==='mono'){
     let r;
     if(p.ai) r=bestMono(p)||'ore';
-    else { const s=await counterModal({title:'💰 Độc quyền',desc:'Chọn 1 loại tài nguyên — mọi người phải đưa hết loại đó cho bạn.',max:{wood:1,brick:1,wool:1,grain:1,ore:1},total:1,ok:'Chọn'}); r=RES.find(x=>s[x]); }
+    else { const s=await counterModal({title:'💰 '+DEV.mono.n,desc:tr('monoD'),max:{wood:1,brick:1,wool:1,grain:1,ore:1},total:1,ok:tr('monoOk')}); r=RES.find(x=>s[x]); }
     if(!alive(gen)) return;
     let got=0; G.players.forEach(q=>{ if(q!==p){ got+=q.res[r]; p.res[r]+=q.res[r]; q.res[r]=0; } });
-    log(`${nm(p.id)} độc quyền ${RI[r].i} ${RI[r].n}: thu được ${got} lá`);
+    log(()=>tr('logMono',nm(p.id),`${RI[r].i} ${RI[r].n}`,got));
   }
   render(); return true;
 }
@@ -626,7 +634,7 @@ function aiDiscard(p,n){
     RES.forEach(r=>{ if(p.res[r]<=0) return; const s=p.res[r]-(goal[r]||0)*0.9+Math.random()*0.3; if(s>bs){bs=s;best=r;} });
     p.res[best]--; G.bank[best]++; d[best]++;
   }
-  log(`${nm(p.id)} bỏ ${n} lá bài${DEMO?'':''}`);
+  log(()=>tr('logDiscard',nm(p.id),tr('nCards',n)));
 }
 function aiRobberTile(p){
   const opp=G.players.filter(q=>q!==p), lead=Math.max(...opp.map(q=>vp(q,false)));
@@ -666,7 +674,7 @@ function aiBankTrade(p){
   if(!give) return false;
   const rt=ratio(p,give);
   p.res[give]-=rt; G.bank[give]+=rt; p.res[want]++; G.bank[want]--;
-  log(`${nm(p.id)} đổi với kho ${RI[give].i}${rt} → ${RI[want].i}1`);
+  log(()=>tr('logBank',nm(p.id),RI[give].i+rt,RI[want].i+1));
   return true;
 }
 function aiAccepts(ai,recv,give){
@@ -749,20 +757,20 @@ async function act(a,arg){
   if(G.phase!=='main') return;
   if(a==='end'){ endTurn(); return; }
   if(a==='road'){
-    const v=validRoads(p); if(!v.length) return toast('Không còn vị trí hợp lệ để xây đường');
-    const e=await pick('edge',v,'Chọn cạnh để xây <b>đường</b>',true); if(e==null) return;
+    const v=validRoads(p); if(!v.length) return toast(tr('noRoad'));
+    const e=await pick('edge',v,()=>tr('pickRoad'),true); if(e==null) return;
     placeRoad(p,e,false);
   } else if(a==='settlement'){
-    const v=validSettlements(p); if(!v.length) return toast('Không có vị trí hợp lệ — cần đường nối tới và cách làng khác ≥ 2 cạnh');
-    const x=await pick('vertex',v,'Chọn giao điểm để xây <b>Làng</b>',true); if(x==null) return;
+    const v=validSettlements(p); if(!v.length) return toast(tr('noVillage'));
+    const x=await pick('vertex',v,()=>tr('pickVillage'),true); if(x==null) return;
     placeSettlement(p,x,false);
   } else if(a==='city'){
-    const v=mySettlements(p); if(!v.length) return toast('Bạn không có làng nào để nâng cấp');
-    const x=await pick('vertex',v,'Chọn làng để nâng cấp thành <b>Thành phố</b>',true); if(x==null) return;
+    const v=mySettlements(p); if(!v.length) return toast(tr('noCity'));
+    const x=await pick('vertex',v,()=>tr('pickCity'),true); if(x==null) return;
     placeCity(p,x);
   } else if(a==='dev'){
     const c=buyDev(p);
-    toast(c==='vp'?'🏛️ Bạn rút được Kỳ quan (+1 điểm bí mật)!':`📜 Bạn rút được: ${DEV[c].n}`);
+    toast(c==='vp'?tr('drewVP'):tr('drew',DEV[c].n));
   } else if(a==='bank'){ openBankTrade(); return; }
   else if(a==='trade'){ openPlayerTrade(); return; }
   render(); checkWin();
@@ -778,7 +786,7 @@ function closeModal(){ const m=$('#modal'); m.classList.remove('show'); m.innerH
 function counterModal(o){ return new Promise(res=>{ M={...o,sel:zero(),res}; drawCounter(); }); }
 function drawCounter(){
   const s=M.sel, n=sum(s);
-  const rows=RES.map(r=>`<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}<small>có thể chọn: ${M.max[r]}</small></span><button onclick="cInc('${r}',-1)" ${s[r]<=0?'disabled':''}>−</button><b>${s[r]}</b><button onclick="cInc('${r}',1)" ${(s[r]>=M.max[r]||n>=M.total)?'disabled':''}>+</button></div>`).join('');
+  const rows=RES.map(r=>`<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}<small>${tr('canPick',M.max[r])}</small></span><button onclick="cInc('${r}',-1)" ${s[r]<=0?'disabled':''}>−</button><b>${s[r]}</b><button onclick="cInc('${r}',1)" ${(s[r]>=M.max[r]||n>=M.total)?'disabled':''}>+</button></div>`).join('');
   openModal(`<h3>${M.title}</h3><p>${M.desc}</p>${rows}<div class="mact"><button class="pri" onclick="cDone()" ${n!==M.total?'disabled':''}>${M.ok} (${n}/${M.total})</button></div>`);
 }
 function cInc(r,d){ M.sel[r]+=d; drawCounter(); }
@@ -786,25 +794,25 @@ function cDone(){ const m=M; M=null; closeModal(); m.res(m.sel); }
 function choosePlayerModal(list){
   return new Promise(res=>{
     window._cp=id=>{ closeModal(); res(G.players[id]); };
-    openModal(`<h3>Cướp bài của ai?</h3><p>Chọn một người chơi có công trình cạnh ô này.</p><div class="resp">${list.map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span class="mute">${sum(q.res)} lá</span><button class="pri" onclick="_cp(${q.id})">Cướp</button></div>`).join('')}</div>`);
+    openModal(`<h3>${tr('stealT')}</h3><p>${tr('stealD')}</p><div class="resp">${list.map(q=>`<div><span style="color:${q.color};font-weight:700">${q.name}</span><span class="mute">${tr('nCards',sum(q.res))}</span><button class="pri" onclick="_cp(${q.id})">${tr('stealBtn')}</button></div>`).join('')}</div>`);
   });
 }
 // --- bank trade
 function openBankTrade(){ BT={give:null,get:null}; drawBank(); }
 function drawBank(){
   const p=me();
-  const gv=RES.map(r=>{const rt=ratio(p,r); return `<button class="${BT.give===r?'sel':''}" onclick="BT.give='${r}';drawBank()" ${p.res[r]<rt?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>${rt}:1 · có ${p.res[r]}</small></button>`;}).join('');
-  const gt=RES.map(r=>`<button class="${BT.get===r?'sel':''}" onclick="BT.get='${r}';drawBank()" ${(G.bank[r]<=0||r===BT.give)?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>kho ${G.bank[r]}</small></button>`).join('');
+  const gv=RES.map(r=>{const rt=ratio(p,r); return `<button class="${BT.give===r?'sel':''}" onclick="BT.give='${r}';drawBank()" ${p.res[r]<rt?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>${rt}:1 · ${tr('have',p.res[r])}</small></button>`;}).join('');
+  const gt=RES.map(r=>`<button class="${BT.get===r?'sel':''}" onclick="BT.get='${r}';drawBank()" ${(G.bank[r]<=0||r===BT.give)?'disabled':''}><span class="ic">${RI[r].i}</span>${RI[r].n}<small>${tr('inBank',G.bank[r])}</small></button>`).join('');
   const ok=BT.give&&BT.get&&BT.give!==BT.get&&p.res[BT.give]>=ratio(p,BT.give)&&G.bank[BT.get]>0;
-  openModal(`<h3>🏦 Giao thương với Kho / Cảng</h3><p>Tỉ lệ mặc định 4:1. Làng/Thành ở cảng 3:1 hoặc cảng chuyên 2:1 cho tỉ lệ tốt hơn.</p>
-  <h5 style="margin:6px 0">Bạn đưa</h5><div class="pickgrid">${gv}</div>
-  <h5 style="margin:6px 0">Bạn nhận 1</h5><div class="pickgrid">${gt}</div>
-  <div class="mact"><button class="ghost" onclick="closeModal();render()">Đóng</button><button class="pri" onclick="doBank()" ${ok?'':'disabled'}>Đổi ${BT.give?RI[BT.give].i+ratio(p,BT.give):''} → ${BT.get?RI[BT.get].i+'1':''}</button></div>`);
+  openModal(`<h3>🏦 ${tr('bankT')}</h3><p>${tr('bankD')}</p>
+  <h5 style="margin:6px 0">${tr('youGive')}</h5><div class="pickgrid">${gv}</div>
+  <h5 style="margin:6px 0">${tr('youGet1')}</h5><div class="pickgrid">${gt}</div>
+  <div class="mact"><button class="ghost" onclick="closeModal();render()">${tr('close')}</button><button class="pri" onclick="doBank()" ${ok?'':'disabled'}>${tr('swap')} ${BT.give?RI[BT.give].i+ratio(p,BT.give):''} → ${BT.get?RI[BT.get].i+'1':''}</button></div>`);
 }
 function doBank(){
   const p=me(), rt=ratio(p,BT.give);
   p.res[BT.give]-=rt; G.bank[BT.give]+=rt; p.res[BT.get]++; G.bank[BT.get]--;
-  log(`${nm(0)} đổi với kho ${RI[BT.give].i}${rt} → ${RI[BT.get].i}1`);
+  const gave=RI[BT.give].i+rt, took=RI[BT.get].i+1; log(()=>tr('logBank',nm(0),gave,took));
   if(p.res[BT.give]<rt) BT.give=null;
   render(); drawBank();
 }
@@ -815,14 +823,14 @@ function drawTrade(){
   const col=(side)=>RES.map(r=>{
     const v=T[side][r], other=side==='give'?'want':'give';
     const mx=side==='give'?p.res[r]:9;
-    return `<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}${side==='give'?`<small>có ${p.res[r]}</small>`:''}</span><button onclick="tInc('${side}','${r}',-1)" ${v<=0?'disabled':''}>−</button><b>${v}</b><button onclick="tInc('${side}','${r}',1)" ${(v>=mx||T[other][r]>0)?'disabled':''}>+</button></div>`;
+    return `<div class="crow"><span class="ri" style="background:${RI[r].c}">${RI[r].i}</span><span>${RI[r].n}${side==='give'?`<small>${tr('have',p.res[r])}</small>`:''}</span><button onclick="tInc('${side}','${r}',-1)" ${v<=0?'disabled':''}>−</button><b>${v}</b><button onclick="tInc('${side}','${r}',1)" ${(v>=mx||T[other][r]>0)?'disabled':''}>+</button></div>`;
   }).join('');
   const ok=sum(T.give)>0&&sum(T.want)>0;
   let resp='';
-  if(T.resp) resp=`<div class="resp">${T.resp.map(x=>{const q=G.players[x.id];return `<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${x.ok?'✅ Đồng ý':'❌ Từ chối'}</span>${x.ok?`<button class="pri" onclick="tAccept(${x.id})">Chốt</button>`:''}</div>`;}).join('')}</div>`;
-  openModal(`<h3>🤝 Giao thương với người chơi</h3><p>Đưa ra đề nghị; các thương nhân AI sẽ trả lời.</p>
-  <div class="tcols"><div><h5>Bạn đưa</h5>${col('give')}</div><div><h5>Bạn muốn nhận</h5>${col('want')}</div></div>${resp}
-  <div class="mact"><button class="ghost" onclick="closeModal();render()">Đóng</button><button class="pri" onclick="tPropose()" ${ok?'':'disabled'}>Gửi đề nghị</button></div>`);
+  if(T.resp) resp=`<div class="resp">${T.resp.map(x=>{const q=G.players[x.id];return `<div><span style="color:${q.color};font-weight:700">${q.name}</span><span>${x.ok?tr('accept'):tr('refuse')}</span>${x.ok?`<button class="pri" onclick="tAccept(${x.id})">${tr('deal')}</button>`:''}</div>`;}).join('')}</div>`;
+  openModal(`<h3>🤝 ${tr('tradeT')}</h3><p>${tr('tradeD')}</p>
+  <div class="tcols"><div><h5>${tr('youGive')}</h5>${col('give')}</div><div><h5>${tr('youWant')}</h5>${col('want')}</div></div>${resp}
+  <div class="mact"><button class="ghost" onclick="closeModal();render()">${tr('close')}</button><button class="pri" onclick="tPropose()" ${ok?'':'disabled'}>${tr('propose')}</button></div>`);
 }
 function tInc(side,r,d){ T[side][r]+=d; T.resp=null; drawTrade(); }
 function tPropose(){ T.resp=G.players.filter(q=>q.id!==0).map(q=>({id:q.id,ok:aiAccepts(q,T.give,T.want)})); drawTrade(); }
@@ -830,29 +838,12 @@ function tAccept(id){
   const p=me(), q=G.players[id];
   if(!canAfford(p,T.give)||!canAfford(q,T.want)) return;
   RES.forEach(r=>{ p.res[r]+=T.want[r]-T.give[r]; q.res[r]+=T.give[r]-T.want[r]; });
-  log(`🤝 ${nm(0)} đổi ${resStr(T.give)} lấy ${resStr(T.want)} với ${nm(id)}`);
+  const gave=resStr(T.give), took=resStr(T.want); log(()=>tr('logTrade',nm(0),gave,took,nm(id)));
   T={give:zero(),want:zero(),resp:null}; render(); drawTrade();
 }
 function showRules(first){
-  openModal(`<h3>📖 Luật chơi Hextide</h3><div class="rules">
-  <p style="color:#d6e1ea">Bạn và ${NP()-1} thương nhân AI cùng khai phá một quần đảo lục giác. <b>Người đầu tiên đạt ${WIN} điểm</b> trong lượt của mình sẽ thắng.</p>
-  <h4>Khởi đầu</h4><ul><li>Mỗi người đặt 2 Làng + 2 Đường (thứ tự 1→4 rồi 4→1). Làng thứ hai cho ngay tài nguyên từ các ô xung quanh.</li><li>Làng phải cách mọi Làng/Thành khác ít nhất 2 cạnh.</li></ul>
-  <h4>Mỗi lượt</h4><ul><li><b>Gieo 2 xúc xắc</b>: mọi ô có số trùng tổng sẽ sản xuất — mỗi Làng kề ô nhận 1, Thành phố nhận 2 tài nguyên.</li>
-  <li><b>Số 7</b>: ai có hơn 7 lá phải bỏ một nửa; người gieo dời <b>Toán cướp</b> tới ô khác (ô đó ngừng sản xuất) và cướp 1 lá của người có công trình cạnh ô.</li>
-  <li><b>Giao thương</b>: với người chơi khác, hoặc với kho theo tỉ lệ 4:1 (cảng 3:1, cảng chuyên 2:1).</li>
-  <li><b>Xây dựng</b>: 🛤️ Đường = 🌲🧱 · 🏠 Làng = 🌲🧱🐑🌾 (1 điểm) · 🏰 Thành phố = 🌾2 ⛏️3 (2 điểm) · 📜 Thẻ Kế sách = 🐑🌾⛏️</li></ul>
-  <h4>Thẻ Kế sách</h4>
-  <p>Mua bằng 🐑🌾⛏️, rút ngẫu nhiên từ chồng 25 thẻ. Bấm vào thẻ ở bảng bên phải để dùng.</p>
-  <div class="devrules">
-    <div><i>🛡️</i><span><b>Vệ binh</b> <small>14 thẻ</small><br>Dời Toán cướp sang ô khác và cướp 1 lá của một người có nhà cạnh ô đó.<br><em>Nên dùng khi Toán cướp đang chặn ô của bạn, hoặc để chặn người dẫn đầu.</em></span></div>
-    <div><i>🛤️</i><span><b>Mở đường</b> <small>2 thẻ</small><br>Xây miễn phí 2 đường: bấm lần lượt 2 cạnh sáng, nối với đường hoặc nhà của bạn. Bấm Hủy giữa chừng thì mất phần chưa đặt.<br><em>Nên dùng để tới nhanh một chỗ đẹp, hoặc giành Thương lộ dài nhất.</em></span></div>
-    <div><i>🎁</i><span><b>Mùa bội thu</b> <small>2 thẻ</small><br>Lấy 2 lá tài nguyên bất kỳ từ kho, cùng loại hay khác loại đều được.<br><em>Nên dùng khi chỉ thiếu 1–2 lá để xây.</em></span></div>
-    <div><i>💰</i><span><b>Độc quyền</b> <small>2 thẻ</small><br>Chọn 1 loại tài nguyên, mọi người phải đưa bạn hết các lá loại đó.<br><em>Nên dùng khi đối thủ vừa nhận nhiều một loại.</em></span></div>
-    <div><i>🏛️</i><span><b>Kỳ quan</b> <small>5 thẻ</small><br>+1 điểm bí mật, tự tính ngay khi rút, không cần bấm dùng.</span></div>
-  </div>
-  <ul><li><b>Khi nào được dùng:</b> trong lượt của bạn, trước hoặc sau khi gieo xúc xắc.</li><li>Mỗi lượt dùng tối đa 1 thẻ. Thẻ vừa mua phải đợi tới lượt sau.</li></ul>
-  <h4>Danh hiệu (+2 điểm)</h4><ul><li><b>Thương lộ dài nhất</b>: chuỗi đường liên tục ≥ 5 đoạn dài nhất (không bị cắt bởi đối thủ). Nếu đối thủ xây Làng ở giữa chuỗi sẽ cắt nó làm hai chuỗi, chỉ tính phần dài hơn.</li><li><b>Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.</li></ul>
-  </div><div class="mact">${first?'<button class="pri" onclick="showSetup(G&&!G.over&&G.phase!==\'setup\'?true:false)">← Quay lại</button>':'<button class="pri" onclick="closeModal()">Đã hiểu</button>'}</div>`);
+  openModal(`<h3>📖 ${tr('rulesTitle')}</h3><div class="rules">${tr('rules',(first?SETUP.n:NP())-1,G&&!first?WIN:SETUP.win)}
+  </div><div class="mact">${first?'<button class="pri" onclick="showSetup(G&&!G.over&&G.phase!==\'setup\'?true:false)">'+tr('back')+'</button>':`<button class="pri" onclick="closeModal()">${tr('gotIt')}</button>`}</div>`);
 }
 
 /* ================== RENDER ================== */
@@ -865,11 +856,11 @@ function render(){
 }
 function renderBanner(){
   let h='';
-  if(pending) h=`${pending.msg}${pending.cancel?' <button onclick="resolvePick(null)">Hủy</button>':''}`;
-  else if(G.over) h=`🏆 ${G.players[G.winner].name} đã chiến thắng!`;
-  else if(G.cur!==0||me().ai) h=`⏳ Lượt của ${nm(G.cur)}…`;
-  else if(G.phase==='roll') h='🎲 Lượt của bạn — gieo xúc xắc (có thể dùng thẻ Kế sách trước)';
-  else if(G.phase==='main' && !G.busy) h='🔨 Xây dựng, giao thương hoặc kết thúc lượt';
+  if(pending) h=pending.msg()+(pending.cancel?` <button onclick="resolvePick(null)">${tr('cancel')}</button>`:'');
+  else if(G.over) h=tr('banWon',G.players[G.winner].name);
+  else if(G.cur!==0||me().ai) h=tr('banTurn',nm(G.cur));
+  else if(G.phase==='roll') h=tr('banRoll');
+  else if(G.phase==='main' && !G.busy) h=tr('banMain');
   $('#banner').innerHTML=h;
 }
 const PIPMAP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -886,31 +877,31 @@ function renderSide(){
     return `<div class="pl ${q.id===G.cur?'cur':''}"><div class="sw" style="background:${q.color}"></div>
       <div><div class="pn">${q.name}${q.id===0&&!DEMO?'':' 🤖'}${badges}</div>
       <div class="ps">🂠 ${sum(q.res)} · 📜 ${devN} · 🛡️ ${q.knights} · 🛤️ ${q.roadLen}</div></div>
-      <div class="vp">${shown}<small>điểm</small></div></div>`;
+      <div class="vp">${shown}<small>${tr('ptsUnit',shown)}</small></div></div>`;
   }).join('');
   const hand=RES.map(r=>`<div class="rc" style="background:${RI[r].c}"><div class="ic">${RI[r].i}</div><b>${p.res[r]}</b><small>${RI[r].n}</small></div>`).join('');
   const cnt={}; p.dev.forEach(c=>cnt[c]=(cnt[c]||0)+1);
   const ncnt={}; p.newDev.forEach(c=>ncnt[c]=(ncnt[c]||0)+1);
-  let devs=Object.keys(DEV).filter(c=>cnt[c]||ncnt[c]).map(c=>`<div class="dv"><span>${DEV[c].i}</span><span class="n"><b>${DEV[c].n}</b> ×${(cnt[c]||0)+(ncnt[c]||0)}<br><span class="mute">${DEV[c].d}${ncnt[c]&&!cnt[c]?' · mới mua':''}</span></span><button data-a="play" data-arg="${c}" ${dis(devOk&&cnt[c])}>Dùng</button></div>`).join('');
-  if(p.vpCards) devs+=`<div class="dv"><span>🏛️</span><span class="n"><b>Kỳ quan</b> ×${p.vpCards}<br><span class="mute">+${p.vpCards} điểm bí mật</span></span></div>`;
-  if(!devs) devs='<div class="mute">Chưa có thẻ nào.</div>';
+  let devs=Object.keys(DEV).filter(c=>cnt[c]||ncnt[c]).map(c=>`<div class="dv"><span>${DEV[c].i}</span><span class="n"><b>${DEV[c].n}</b> ×${(cnt[c]||0)+(ncnt[c]||0)}<br><span class="mute">${DEV[c].d}${ncnt[c]&&!cnt[c]?' · '+tr('justBought'):''}</span></span><button data-a="play" data-arg="${c}" ${dis(devOk&&cnt[c])}>${tr('use')}</button></div>`).join('');
+  if(p.vpCards) devs+=`<div class="dv"><span>🏛️</span><span class="n"><b>${tr('dev_vp')}</b> ×${p.vpCards}<br><span class="mute">${tr('secretPts',p.vpCards)}</span></span></div>`;
+  if(!devs) devs=`<div class="mute">${tr('noCards')}</div>`;
   $('#side').innerHTML=`
-  <div class="card"><h4>Người chơi · đích ${WIN} điểm</h4>${players}</div>
+  <div class="card"><h4>${tr('sidePlayers',WIN)}</h4>${players}</div>
   <div class="card"><div class="dice">${dieHTML(G.dice[0])}${dieHTML(G.dice[1])}<div class="dsum">${G.dice[0]+G.dice[1]}</div></div>
     <div style="margin-top:10px" class="acts">
-      <button class="pri wide" data-a="roll" ${dis(ok&&G.phase==='roll')}>🎲 Gieo xúc xắc</button>
-      <button data-a="road" ${dis(main&&canAfford(p,COST.road)&&p.roads>0)}>🛤️ Đường<small>${costHTML(COST.road)} · còn ${p.roads}</small></button>
-      <button data-a="settlement" ${dis(main&&canAfford(p,COST.settlement)&&p.settlements>0)}>🏠 Làng<small>${costHTML(COST.settlement)} · còn ${p.settlements}</small></button>
-      <button data-a="city" ${dis(main&&canAfford(p,COST.city)&&p.cities>0)}>🏰 Thành phố<small>${costHTML(COST.city)} · còn ${p.cities}</small></button>
-      <button data-a="dev" ${dis(main&&canAfford(p,COST.dev)&&G.deck.length>0)}>📜 Thẻ Kế sách<small>${costHTML(COST.dev)} · còn ${G.deck.length}</small></button>
-      <button data-a="bank" ${dis(main)}>🏦 Đổi với kho<small>4:1 · cảng 3:1 / 2:1</small></button>
-      <button data-a="trade" ${dis(main)}>🤝 Giao thương<small>với người chơi</small></button>
-      <button class="wide" data-a="end" ${dis(main)}>⏭️ Kết thúc lượt</button>
+      <button class="pri wide" data-a="roll" ${dis(ok&&G.phase==='roll')}>🎲 ${tr('roll')}</button>
+      <button data-a="road" ${dis(main&&canAfford(p,COST.road)&&p.roads>0)}>🛤️ ${tr('road')}<small>${costHTML(COST.road)} · ${tr('left',p.roads)}</small></button>
+      <button data-a="settlement" ${dis(main&&canAfford(p,COST.settlement)&&p.settlements>0)}>🏠 ${tr('village')}<small>${costHTML(COST.settlement)} · ${tr('left',p.settlements)}</small></button>
+      <button data-a="city" ${dis(main&&canAfford(p,COST.city)&&p.cities>0)}>🏰 ${tr('city')}<small>${costHTML(COST.city)} · ${tr('left',p.cities)}</small></button>
+      <button data-a="dev" ${dis(main&&canAfford(p,COST.dev)&&G.deck.length>0)}>📜 ${tr('devCard')}<small>${costHTML(COST.dev)} · ${tr('left',G.deck.length)}</small></button>
+      <button data-a="bank" ${dis(main)}>🏦 ${tr('bank')}<small>${tr('bankSub')}</small></button>
+      <button data-a="trade" ${dis(main)}>🤝 ${tr('trade')}<small>${tr('tradeSub')}</small></button>
+      <button class="wide" data-a="end" ${dis(main)}>⏭️ ${tr('endTurn')}</button>
     </div></div>
-  <div class="card"><h4>Tài nguyên của bạn</h4><div class="hand">${hand}</div></div>
-  <div class="card"><h4>Thẻ Kế sách</h4><div class="devl">${devs}</div></div>
-  <div class="card"><h4>Kho chung</h4><div class="bankrow">${RES.map(r=>`<span>${RI[r].i} ${G.bank[r]}</span>`).join('')}<span>📜 ${G.deck.length}</span></div></div>
-  <div class="card"><h4>Nhật ký</h4><div id="log">${G.log.map(l=>`<div>${l}</div>`).join('')}</div></div>`;
+  <div class="card"><h4>${tr('yourRes')}</h4><div class="hand">${hand}</div></div>
+  <div class="card"><h4>${tr('devCards')}</h4><div class="devl">${devs}</div></div>
+  <div class="card"><h4>${tr('bankStock')}</h4><div class="bankrow">${RES.map(r=>`<span>${RI[r].i} ${G.bank[r]}</span>`).join('')}<span>📜 ${G.deck.length}</span></div></div>
+  <div class="card"><h4>${tr('logTitle')}</h4><div id="log">${G.log.map(l=>`<div>${l()}</div>`).join('')}</div></div>`;
 }
 
 /* ================== BOOT ================== */
@@ -922,34 +913,20 @@ const TUT = (()=>{ let seen=[]; try{ seen=JSON.parse(localStorage.getItem('hexti
 function tutSave(){ try{ localStorage.setItem('hextide.tut.seen',JSON.stringify([...TUT.seen])); localStorage.setItem('hextide.tut.on',TUT.on?'1':'0'); }catch(e){} }
 const humanMain = () => G.cur===0 && G.phase==='main' && !G.busy && !pending;
 const TIPS = [
-  {id:'welcome', icon:'🏝️', title:'Chào mừng tới Hextide!', when:()=>G.phase==='setup',
-   body:()=>`Mục tiêu: đạt <b>${WIN} điểm</b> trước các AI. 🏠 Làng = 1 điểm, 🏰 Thành phố = 2 điểm.<br>Mỗi loại ô đất cho một tài nguyên: 🌲 Rừng → Gỗ · 🧱 Đồi → Đất sét · 🐑 Đồng cỏ → Len · 🌾 Ruộng → Lúa · ⛏️ Núi đá → Quặng. Hoang mạc không cho gì.<br><span class="mute">Kéo chuột để xoay bàn cờ, lăn chuột để phóng to.</span>`},
-  {id:'settle', icon:'🏠', title:'Chọn chỗ đặt Làng', live:true, when:()=>isSettlePick()&&!pending.ack,
-   body:()=>settleBody()},
-  {id:'road', icon:'🛤️', title:'Đặt Đường', when:()=>pending&&pending.kind==='edge'&&G.phase==='setup'&&G.cur===0,
-   body:()=>`Đường đi dọc cạnh ô, nối ra từ làng của bạn. Muốn xây làng mới phải có đường dẫn tới, và làng phải cách mọi làng khác <b>ít nhất 2 cạnh</b>.`},
-  {id:'ai', icon:'🤖', title:'Lượt của AI', when:()=>G.phase!=='setup'&&G.cur!==0,
-   body:()=>`Đối thủ đang đi. Xem bảng <b>Người chơi</b> và <b>Nhật ký</b> để biết họ làm gì. Khi AI gieo trúng số ô cạnh làng của bạn, <b>bạn vẫn nhận tài nguyên</b>.`},
-  {id:'roll', icon:'🎲', title:'Gieo xúc xắc', target:'[data-a=roll]', when:()=>G.cur===0&&G.phase==='roll'&&!G.busy&&!pending,
-   body:()=>`Cộng 2 xúc xắc lại, rồi nhìn các ô mang <b>đúng con số đó</b>:<br>
-     • <b>2–6 và 8–12</b>: ô đó sản xuất. Mỗi 🏠 Làng cạnh ô nhận <b>1 lá</b>, 🏰 Thành phố nhận <b>2 lá</b>. Áp dụng cho <b>mọi người chơi</b>, dù ai gieo.<br>
-     • <b>7</b>: không ô nào sản xuất. Ai có hơn 7 lá phải bỏ một nửa, người gieo dời ☠️ Toán cướp và cướp 1 lá.<br>
-     ${myNumbers()}<br><span class="mute">Sau mỗi lần gieo, khung này sẽ giải thích kết quả.</span>`},
-  {id:'build', icon:'🔨', title:'Xây dựng & kết thúc lượt', target:'.acts', when:()=>humanMain(),
-   body:()=>`Nút sáng lên khi bạn <b>đủ tài nguyên</b>; chi phí ghi ngay dưới mỗi nút:<br>🛤️ Đường 🌲🧱 · 🏠 Làng 🌲🧱🐑🌾 · 🏰 Thành phố 🌾🌾⛏️⛏️⛏️ · 📜 Thẻ Kế sách 🐑🌾⛏️<br>Xong việc thì bấm <b>⏭️ Kết thúc lượt</b>.`},
-  {id:'hand', icon:'🂠', title:'Tài nguyên của bạn', target:'.hand', when:()=>humanMain()&&sum(me().res)>0,
-   body:()=>`Đây là các lá bài bạn đang giữ. Cẩn thận: khi có người gieo ra <b>7</b>, ai giữ <b>hơn 7 lá</b> phải bỏ một nửa!`},
-  {id:'robber', icon:'☠️', title:'Toán cướp', when:()=>pending&&pending.kind==='tile'&&G.cur===0,
-   body:()=>`Bấm vào một ô để dời Toán cướp tới đó: ô đó <b>ngừng sản xuất</b>, và bạn được <b>cướp 1 lá</b> của người có nhà cạnh ô. Hãy nhắm vào ô số đẹp của người đang dẫn đầu.`},
-  {id:'trade', icon:'🤝', title:'Thiếu tài nguyên? Giao thương!', target:'[data-a=bank],[data-a=trade]', when:()=>humanMain()&&G.turn>=6,
-   body:()=>`<b>🏦 Đổi với kho</b>: 4 lá cùng loại → 1 lá bất kỳ. Có làng ở cảng ⚓ thì chỉ cần 3:1, cảng chuyên chỉ cần 2:1.<br><b>🤝 Giao thương</b>: đề nghị đổi bài với AI — họ đồng ý nếu có lợi cho họ.`},
-  {id:'dev', icon:'📜', title:'Thẻ Kế sách', target:'.devl', when:()=>G.cur===0&&(me().dev.length||me().newDev.length||me().vpCards)&&!pending,
-   body:()=>`🛡️ Vệ binh: dời Toán cướp · 🛤️ Mở đường: 2 đường miễn phí · 🎁 Mùa bội thu: lấy 2 lá · 💰 Độc quyền: thu hết 1 loại tài nguyên · 🏛️ Kỳ quan: +1 điểm bí mật.<br>Mỗi lượt dùng tối đa 1 thẻ, và không dùng được thẻ vừa mua.`},
-  {id:'city', icon:'🏰', title:'Lên Thành phố', target:'[data-a=city]', when:()=>humanMain()&&(canAfford(me(),COST.city)||G.turn>=14),
-   body:()=>`Nâng Làng thành <b>Thành phố</b>: +1 điểm và <b>gấp đôi</b> tài nguyên từ các ô quanh nó. Hãy tích Quặng ⛏️ và Lúa 🌾!`},
-  {id:'awards', icon:'🏆', title:'Danh hiệu +2 điểm', when:()=>G.longest!==null||G.army!==null,
-   body:()=>`<b>🛤️ Thương lộ dài nhất</b>: chuỗi đường liền ≥ 5 đoạn dài nhất bàn.<br><b>🛡️ Đội vệ binh mạnh nhất</b>: dùng ≥ 3 thẻ Vệ binh, nhiều nhất bàn.<br>Mỗi danh hiệu +2 điểm — và có thể bị giành lại!`},
+  {id:'welcome', icon:'🏝️', when:()=>G.phase==='setup'},
+  {id:'settle', icon:'🏠', live:true, when:()=>isSettlePick()&&!pending.ack},
+  {id:'road', icon:'🛤️', when:()=>pending&&pending.kind==='edge'&&G.phase==='setup'&&G.cur===0},
+  {id:'ai', icon:'🤖', when:()=>G.phase!=='setup'&&G.cur!==0},
+  {id:'roll', icon:'🎲', target:'[data-a=roll]', when:()=>G.cur===0&&G.phase==='roll'&&!G.busy&&!pending},
+  {id:'build', icon:'🔨', target:'.acts', when:()=>humanMain()},
+  {id:'hand', icon:'🂠', target:'.hand', when:()=>humanMain()&&sum(me().res)>0},
+  {id:'robber', icon:'☠️', when:()=>pending&&pending.kind==='tile'&&G.cur===0},
+  {id:'trade', icon:'🤝', target:'[data-a=bank],[data-a=trade]', when:()=>humanMain()&&G.turn>=6},
+  {id:'dev', icon:'📜', target:'.devl', when:()=>G.cur===0&&(me().dev.length||me().newDev.length||me().vpCards)&&!pending},
+  {id:'city', icon:'🏰', target:'[data-a=city]', when:()=>humanMain()&&(canAfford(me(),COST.city)||G.turn>=14)},
+  {id:'awards', icon:'🏆', when:()=>G.longest!==null||G.army!==null},
 ];
+const tipBody = t => t.id==='settle' ? settleBody() : tr(`tip_${t.id}_b`, t.id==='welcome' ? WIN : t.id==='roll' ? myNumbers() : undefined);
 // Gợi ý đặt Làng lúc đầu: xếp theo xác suất một lần gieo ra số có lợi cho bạn
 const isSettlePick = () => !!(pending&&pending.kind==='vertex'&&G.phase==='setup'&&G.cur===0);
 const myNumSet = () => new Set(B.V.filter(v=>v.b&&v.b.p===0).flatMap(v=>v.tiles.map(t=>B.tiles[t].num)).filter(Boolean));
@@ -966,44 +943,36 @@ function settleHints(){
 }
 function settleBody(){
   const hs=settleHints()||[], mine=myNumSet(), second=mine.size>0;
-  return `${second?`Làng đầu cho bạn <b>${Math.round(chanceOf(mine)*100)}%</b> cơ hội nhận bài mỗi lần gieo. Làng thứ hai nên có <b>số khác</b> để tăng cơ hội.`:'Nên đặt Làng ở góc chạm các số <b>dễ gieo ra nhất</b>.'} Ba chỗ tốt nhất đang có <b class="hc">vòng xanh</b> trên bàn cờ:
-    <div class="hints">${hs.map(h=>`<button onclick="onBoardPick('vertex',${h.id})"><i>${h.rank}</i><span>${h.ts.map(t=>`${RI[t.type].i}<b>${t.num}</b>`).join(' ')}</span><em>${second?'tổng ':''}${h.pct}%</em></button>`).join('')}</div>
-    <small class="mute">% = cơ hội ${second?'ít nhất một trong hai Làng':'Làng này'} nhận bài ở mỗi lần gieo. Số dễ ra: 6 và 8 (14%), 5 và 9 (11%), 4 và 10 (8%), 3 và 11 (6%), 2 và 12 (3%). Bấm vào gợi ý để đặt luôn, hoặc tự chọn vòng vàng khác.</small>`;
+  return `${second?tr('settleSecond',Math.round(chanceOf(mine)*100)):tr('settleFirst')} ${tr('settleBest')}
+    <div class="hints">${hs.map(h=>`<button onclick="onBoardPick('vertex',${h.id})"><i>${h.rank}</i><span>${h.ts.map(t=>`${RI[t.type].i}<b>${t.num}</b>`).join(' ')}</span><em>${second?tr('settleTotal',h.pct):h.pct+'%'}</em></button>`).join('')}</div>
+    <small class="mute">${tr('settleNote',second)}</small>`;
 }
 // "Số của bạn": con số nào cho tài nguyên gì
 function myNumbers(){
   const by={};
   B.tiles.forEach(t=>{ if(!t.num||t.id===G.robber) return; t.v.forEach(v=>{ const b=B.V[v].b; if(b&&b.p===0){ (by[t.num]=by[t.num]||zero())[t.type]+=b.city?2:1; } }); });
   const ks=Object.keys(by).map(Number).sort((a,b)=>a-b);
-  return ks.length?`<div class="mynum"><small>Số của bạn:</small>${ks.map(k=>`<span class="${G.last&&G.last.n===k?'hit':''}"><b>${k}</b> ${resStr(by[k])}</span>`).join('')}</div>`:'';
+  return ks.length?`<div class="mynum"><small>${tr('yourNums')}</small>${ks.map(k=>`<span class="${G.last&&G.last.n===k?'hit':''}"><b>${k}</b> ${resStr(by[k])}</span>`).join('')}</div>`:'';
 }
 // Giải thích lần gieo vừa rồi theo đúng thế cờ
 function rollBody(L){
-  const who=L.by===0?'Bạn':nm(L.by);
-  if(L.n===7){
-    const over=L.had.map((c,i)=>c>7?`${nm(i)} (${c} lá, bỏ ${Math.floor(c/2)})`:'').filter(Boolean);
-    return `<b>Số 7: không ô nào sản xuất.</b> Lần lượt:<br>
-      1. Ai có hơn 7 lá phải bỏ một nửa: ${over.length?over.join(', '):'lần này không ai phải bỏ'}.<br>
-      2. ${who} dời ☠️ Toán cướp sang ô khác. Ô đó ngừng sản xuất cho tới khi Toán cướp đi.<br>
-      3. ${who} cướp ngẫu nhiên 1 lá của một người có nhà cạnh ô đó (nếu họ còn bài).${L.by===0?`<br><b>${L.had[0]>7?'Hãy chọn bài để bỏ, rồi':'Giờ hãy'} bấm chọn một ô trên bàn cờ.</b>`:''}`;
-  }
+  const you=L.by===0, who=you?tr('you'):nm(L.by);
+  if(L.n===7) return tr('sevenBody',who,you,L.had.map((c,i)=>c>7?tr('sevenOver',nm(i),c):'').filter(Boolean).join(', '),L.had[0]>7);
   const rows=L.tiles.map(t=>{
-    const nh=t.mine.filter(c=>!c).length, nc=t.mine.length-nh, name=`${t.type==='desert'?'':RI[t.type].i} ${TN[t.type]}`;
-    if(t.id===L.robber) return `• ${name}: bị ☠️ Toán cướp chặn, không ai nhận gì.`;
-    if(!t.mine.length) return `• ${name}: bạn không có nhà cạnh ô này.`;
-    return `• ${name}: bạn có ${[nh?`${nh} 🏠 Làng`:'',nc?`${nc} 🏰 Thành phố`:''].filter(Boolean).join(' và ')} cạnh ô → <b>${nh+nc*2} ${RI[t.type].n}</b>`;
+    const nc=t.mine.filter(Boolean).length, nv=t.mine.length-nc, name=`${RI[t.type].i} ${TN[t.type]}`;
+    if(t.id===L.robber) return tr('rowBlocked',name);
+    return t.mine.length ? tr('rowGot',name,nv,nc,nv+nc*2,RI[t.type].n) : tr('rowNone',name);
   });
   const lack=L.short.filter(r=>L.due[r]>L.owed[0][r]).map(r=>RI[r].n);
   const others=L.owed.map((o,i)=>i&&sum(o)?`${nm(i)} ${resStr(o)}`:'').filter(Boolean);
-  return `${who} gieo ${L.a} + ${L.b} = <b>${L.n}</b> → các ô số <b>${L.n}</b> sản xuất:<br>${rows.join('<br>')}
-    ${lack.length?`<br>Kho không đủ ${lack.join(', ')} nên bạn không nhận đủ.`:''}
-    <div class="got">${sum(L.owed[0])?`Bạn nhận: <b>${resStr(L.owed[0])}</b>`:'Lần này bạn không nhận được gì.'}${others.length?`<br><small>Người khác nhận: ${others.join(' · ')}</small>`:''}</div>${myNumbers()}`;
+  return `${tr('rollHead',who,L.a,L.b,L.n)}<br>${rows.join('<br>')}${lack.length?`<br>${tr('rollLack',lack.join(', '))}`:''}
+    <div class="got">${sum(L.owed[0])?tr('rollYouGot',resStr(L.owed[0])):tr('rollYouNone')}${others.length?`<br><small>${tr('rollOthers',others.join(' · '))}</small>`:''}</div>${myNumbers()}`;
 }
 function drawRoll(){
   const L=G.last, box=$('#coach');
-  box.innerHTML=`<div class="ch"><span class="ci">🎲</span><b>${L.by===0?'Bạn':G.players[L.by].name} gieo được ${L.n}</b><span class="cn">Kết quả gieo</span></div>
+  box.innerHTML=`<div class="ch"><span class="ci">🎲</span><b>${tr('rollTitle',L.by===0?tr('you'):G.players[L.by].name,L.n)}</b><span class="cn">${tr('rollTag')}</span></div>
     <div class="cb">${rollBody(L)}</div>
-    <div class="cf"><button class="ghost" onclick="tutOff()">Tắt hướng dẫn</button><button class="pri" onclick="rollOK()">Đã hiểu ✓</button></div>`;
+    <div class="cf"><button class="ghost" onclick="tutOff()">${tr('tutOffBtn')}</button><button class="pri" onclick="rollOK()">${tr('gotIt')} ✓</button></div>`;
   box.classList.add('show');
 }
 function rollOK(){ if(G.last) G.last.done=true; TUT.shown=null; tutTick(); }
@@ -1028,13 +997,29 @@ function tutTick(){
 }
 function drawTip(){
   const t=TUT.cur, i=TIPS.indexOf(t)+1, box=$('#coach');
-  box.innerHTML=`<div class="ch"><span class="ci">${t.icon}</span><b>${t.title}</b><span class="cn">Mẹo ${i}/${TIPS.length}</span></div>
-    <div class="cb">${t.body()}</div>
-    <div class="cf"><button class="ghost" onclick="tutOff()">Tắt hướng dẫn</button><button class="pri" onclick="tutNext()">Đã hiểu ✓</button></div>`;
+  box.innerHTML=`<div class="ch"><span class="ci">${t.icon}</span><b>${tr(`tip_${t.id}_t`)}</b><span class="cn">${tr('tipNo',i,TIPS.length)}</span></div>
+    <div class="cb">${tipBody(t)}</div>
+    <div class="cf"><button class="ghost" onclick="tutOff()">${tr('tutOffBtn')}</button><button class="pri" onclick="tutNext()">${tr('gotIt')} ✓</button></div>`;
   box.classList.add('show');
 }
 function tutNext(){ if(TUT.cur){ if(TUT.cur.live){ if(pending) pending.ack=true; } else TUT.seen.add(TUT.cur.id); } TUT.cur=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); tutTick(); }
-function tutOff(){ TUT.on=false; TUT.cur=null; TUT.shown=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); render(); tutTick(); toast('Đã tắt hướng dẫn — bật lại ở màn hình Ván mới'); }
+function tutOff(){ TUT.on=false; TUT.cur=null; TUT.shown=null; tutSave(); document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl')); render(); tutTick(); toast(tr('tutOffMsg')); }
+/* ================== LANGUAGE ================== */
+function applyStatic(){
+  document.documentElement.lang=LANG; document.title=`Hextide — ${tr('subtitle')}`;
+  $('#hSub').textContent='· '+tr('subtitle');
+  $('#hLang').textContent='🌐 '+L10N[LANG]._short; $('#hLang').title=tr('btnLang'); $('#hLang').setAttribute('aria-label',tr('btnLang'));
+  $('#hRules').textContent='📖 '+tr('btnRules'); $('#hNew').textContent='🔄 '+tr('btnNew');
+}
+function setLang(l){
+  LANG=l; try{ localStorage.setItem('hextide.lang',l); }catch(e){}
+  applyStatic();
+  if(!G) return;
+  TUT.shown=null; render();
+  if(TUT.cur&&$('#coach').classList.contains('show')&&!TUT.shown) drawTip();
+}
+function nextLang(){ const ks=Object.keys(L10N); setLang(ks[(ks.indexOf(LANG)+1)%ks.length]); }
+applyStatic();
 window.bootGame=()=>{ if(DEMO) newGame(); else showSetup(false); };
 </script>
 <script type="module" src="/src/dice3d.js"></script>
